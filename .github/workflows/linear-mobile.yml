@@ -19,6 +19,8 @@ on:
       - 'scripts/test-gps-v2-route-shadow.mjs'
       - 'scripts/test-gps-v21-multiple-quays.mjs'
       - 'scripts/test-gps-v21-comparison-log.mjs'
+      - 'scripts/test-gps-v222-8874-regression.mjs'
+      - 'scripts/fixtures/gps-8874-2026-11-23.json'
       - 'scripts/test-trondheim-gps-v22.mjs'
       - 'scripts/test-trondheim-gps-v23.mjs'
       - 'scripts/test-trondheim-gps-v24.mjs'
@@ -81,6 +83,8 @@ on:
       - 'scripts/test-gps-v2-route-shadow.mjs'
       - 'scripts/test-gps-v21-multiple-quays.mjs'
       - 'scripts/test-gps-v21-comparison-log.mjs'
+      - 'scripts/test-gps-v222-8874-regression.mjs'
+      - 'scripts/fixtures/gps-8874-2026-11-23.json'
       - 'scripts/test-trondheim-gps-v22.mjs'
       - 'scripts/test-trondheim-gps-v23.mjs'
       - 'scripts/test-trondheim-gps-v24.mjs'
@@ -157,6 +161,9 @@ jobs:
 
       - name: Compare original V2.0 and V2.1 against the same live frame and anonymous 24h rollups
         run: node scripts/test-gps-v21-comparison-log.mjs
+
+      - name: Verify recorder A/B diagnostics for vehicle 8874 at both TTLs
+        run: node scripts/test-gps-v222-8874-regression.mjs
 
       - name: Verify unattended, anonymous Cloudflare GPS V2.2 quality report
         run: node scripts/test-trondheim-gps-v22.mjs
