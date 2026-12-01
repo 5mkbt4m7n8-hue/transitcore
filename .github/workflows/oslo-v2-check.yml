@@ -76,3 +76,28 @@ jobs:
           path: oslo-live-soak-report.json
           if-no-files-found: warn
           retention-days: 14
+
+  oslo-bundle-dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify staging configuration stays isolated
+        run: |
+          node --input-type=module -e "import fs from 'node:fs';import {validateConfig} from './scripts/oslo-staging-policy.mjs';validateConfig(JSON.parse(fs.readFileSync('deploy/oslo-staging/wrangler.json','utf8')));console.log('Isolated Oslo staging config valid');"
+      - name: Install pinned Wrangler (no Cloudflare credentials)
+        run: |
+          mkdir -p "$RUNNER_TEMP/oslo-tools"
+          npm --userconfig=/dev/null install --prefix "$RUNNER_TEMP/oslo-tools" --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org wrangler@4.43.0
+      - name: Package only Oslo Worker (DRY RUN ONLY - never deploy)
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          "$RUNNER_TEMP/oslo-tools/node_modules/.bin/wrangler" deploy --config deploy/oslo-staging/wrangler.json --name transitcore-oslo-staging --dry-run --outdir "$RUNNER_TEMP/oslo-bundle"
+          test -d "$RUNNER_TEMP/oslo-bundle"
+          echo "Oslo-specific Cloudflare Worker bundling: PASS (no upload, no deploy)"
