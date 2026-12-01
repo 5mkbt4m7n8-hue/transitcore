@@ -6,6 +6,7 @@ on:
       - 'worker/led-feed-worker.mjs'
       - 'scripts/test-oslo-*.mjs'
       - 'scripts/probe-oslo-entur-live.mjs'
+      - 'scripts/oslo-live-soak.mjs'
       - 'scripts/test-feed-timing.mjs'
       - 'deploy/oslo-staging/**'
       - 'docs/OSLO_ARRIVAL_DIAGNOSTICS.md'
@@ -51,3 +52,27 @@ jobs:
           node-version: '22'
       - name: Read-only Entur JourneyPlanner response, one request, no deploy
         run: node scripts/probe-oslo-entur-live.mjs
+
+  oslo-live-soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify live Oslo staging data for 15 frames / 10-second intervals
+        env:
+          OSLO_SOAK_SAMPLES: '15'
+          OSLO_SOAK_INTERVAL_MS: '10000'
+        run: node scripts/oslo-live-soak.mjs
+      - name: Preserve aggregate diagnostics, no raw Entur data
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oslo-live-soak-report
+          path: oslo-live-soak-report.json
+          if-no-files-found: warn
+          retention-days: 14
