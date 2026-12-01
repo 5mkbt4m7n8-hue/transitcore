@@ -5,6 +5,7 @@ on:
       - 'core/engines/metro-arrival-estimates.mjs'
       - 'worker/led-feed-worker.mjs'
       - 'scripts/test-oslo-*.mjs'
+      - 'scripts/probe-oslo-entur-live.mjs'
       - 'scripts/test-feed-timing.mjs'
       - 'deploy/oslo-staging/**'
       - 'docs/OSLO_ARRIVAL_DIAGNOSTICS.md'
@@ -37,3 +38,16 @@ jobs:
         run: |
           node scripts/test-feed-timing.mjs
           node scripts/test-led-feed-worker.mjs
+
+  oslo-entur-live-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read-only Entur JourneyPlanner response, one request, no deploy
+        run: node scripts/probe-oslo-entur-live.mjs
