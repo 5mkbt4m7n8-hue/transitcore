@@ -1,0 +1,39 @@
+name: Oslo V2 diagnostics (tests only)
+on:
+  pull_request:
+    paths:
+      - 'core/engines/metro-arrival-estimates.mjs'
+      - 'worker/led-feed-worker.mjs'
+      - 'scripts/test-oslo-*.mjs'
+      - 'scripts/test-feed-timing.mjs'
+      - 'deploy/oslo-staging/**'
+      - 'docs/OSLO_ARRIVAL_DIAGNOSTICS.md'
+      - '.github/workflows/oslo-v2-check.yml'
+permissions:
+  contents: read
+jobs:
+  oslo-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check (read-only)
+        run: |
+          node --check core/engines/metro-arrival-estimates.mjs
+          node --check worker/led-feed-worker.mjs
+          node --check scripts/test-oslo-actual-revisions.mjs
+      - name: Oslo complete source and LED regression
+        run: node scripts/test-oslo-network-map.mjs
+      - name: Isolated staging integration without secrets
+        run: node scripts/test-oslo-staging.mjs
+      - name: Revised actual / closed service regression
+        run: node scripts/test-oslo-actual-revisions.mjs
+      - name: Worker mock compatibility and timing
+        run: |
+          node scripts/test-feed-timing.mjs
+          node scripts/test-led-feed-worker.mjs

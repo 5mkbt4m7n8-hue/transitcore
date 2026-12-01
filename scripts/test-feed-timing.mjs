@@ -37,6 +37,14 @@ try {
     if (options?.method === 'POST') {
       const query=JSON.parse(options.body||'{}').query||'';
       if(query.includes('estimatedCalls('))arrivalQueries.push(query);
+      // Oslo's strict 205-quay validator requires complete empty mock quays.
+      // Keep the non-Oslo vehicle/provider mock unchanged.
+      if (query.includes('q204:quay(')) {
+        const quays = Object.fromEntries([...query.matchAll(/(q\d+):quay\(/g)]
+          .map(([,key]) => [key, { estimatedCalls: [] }]));
+        assert.equal(Object.keys(quays).length, 205);
+        return Response.json({ data: quays });
+      }
       return Response.json({ data: { vehicles: [] } });
     }
     throw Error(`Unexpected self-fetch: ${url}`);
