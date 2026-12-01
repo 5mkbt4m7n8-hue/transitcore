@@ -135,10 +135,12 @@ try {
         }
       }
     });
-    safe.directionCases=[...directionCases.values()].sort((a,b)=>b.count-a.count).slice(0,15);
-    assert.equal(safe.directionCases.reduce((n,x)=>n+x.count,0),
+    const allDirectionCases=[...directionCases.values()].sort((a,b)=>b.count-a.count);
+    assert.equal(allDirectionCases.reduce((n,x)=>n+x.count,0),
       diagnostics.rejected.directionUnknown+diagnostics.rejected.directionAmbiguous,
       'Read-only direction audit must agree with motor rejections');
+    safe.directionCases=allDirectionCases.slice(0,15);
+    safe.directionCasesOmitted=Math.max(0,allDirectionCases.length-15);
 
     console.log(JSON.stringify(safe));
   } catch(e) {
