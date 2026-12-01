@@ -37,13 +37,14 @@ try {
     if (options?.method === 'POST') {
       const query=JSON.parse(options.body||'{}').query||'';
       if(query.includes('estimatedCalls('))arrivalQueries.push(query);
-      // Oslo's strict 205-quay validator requires complete empty mock quays.
-      // Keep the non-Oslo vehicle/provider mock unchanged.
-      if (query.includes('q204:quay(')) {
-        const quays = Object.fromEntries([...query.matchAll(/(q\d+):quay\(/g)]
-          .map(([,key]) => [key, { estimatedCalls: [] }]));
-        assert.equal(Object.keys(quays).length, 205);
-        return Response.json({ data: quays });
+      // Oslo's strict source validator requires complete mock Quays for EVERY
+      // board size (the full 205-quay board and smaller directional boards).
+      // Legacy ETA mock responses may also use these same empty Quay objects.
+      const aliases = [...query.matchAll(/(q\d+):quay\(/g)];
+      if (aliases.length) {
+        const quays = Object.fromEntries(aliases.map(([,key])=>[key,{estimatedCalls:[]}]));
+        if (query.includes('q204:quay(')) assert.equal(Object.keys(quays).length,205);
+        return Response.json({data:quays});
       }
       return Response.json({ data: { vehicles: [] } });
     }
