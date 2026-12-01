@@ -21,7 +21,7 @@ const stationWindow=Math.max(...profiles.map(p=>p.positioning.stationWindowSecon
 const approachWindow=Math.max(stationWindow,board.render?.approachWindowSeconds||120);
 const start=new Date(now-lookBehind*1000).toISOString();
 const timeRange=lookBehind+Math.min(lookAhead,approachWindow);
-const fields='realtime cancellation predictionInaccurate date aimedArrivalTime expectedArrivalTime actualArrivalTime aimedDepartureTime expectedDepartureTime actualDepartureTime destinationDisplay{frontText} serviceJourney{id journeyPattern{line{id publicCode}}}';
+const fields='realtime cancellation predictionInaccurate date aimedArrivalTime expectedArrivalTime actualArrivalTime aimedDepartureTime expectedDepartureTime actualDepartureTime destinationDisplay{frontText} serviceJourney{id directionType journeyPattern{line{id publicCode}}}';
 const aliases=targets.map(({quayId},i)=>
   'q'+i+':quay(id:"'+quayId+'"){estimatedCalls(startTime:"'+start+'",timeRange:'+timeRange+',numberOfDepartures:12,includeCancelledTrips:true){'+fields+'}}');
 const query='{'+aliases.join('\n')+'}';
@@ -59,6 +59,53 @@ try {
       states:diagnostics.states,rejected:diagnostics.rejected,
       elapsedMs:Date.now()-started
     });
+    // Read-only diagnostic details for the unclear Oslo direction mappings.
+    // Station names and displayed destinations are public. No journey ID or raw
+    // provider response is emitted. 'directionType' is not assumed to map to A/B.
+    const byLine=new Map(profiles.flatMap(p=>[[String(p.line.id),p],[String(p.line.publicCode),p]]));
+    const folded=x=>String(x||'').trim().toLocaleLowerCase('nb-NO');
+    const score=(node,profile,destination)=>{
+      const rule=node.routeDirections?.[profile.id];
+      if(!rule)return 1;
+      const txt=folded(destination);
+      if(!txt)return 0;
+      if((rule.headsigns||[]).some(x=>folded(x)===txt))return 1000;
+      if((rule.destinationMatches||[]).some(x=>folded(x)===txt))return 900;
+      const parts=(rule.destinationMatches||[]).map(folded)
+        .filter(x=>x&&(txt.startsWith(x+' ')||txt.endsWith(' '+x)||txt.includes(' '+x+' ')));
+      return parts.length?100+Math.max(...parts.map(x=>x.length)):0;
+    };
+    const directionCases=new Map();
+    targets.forEach(({quayId,nodes},index)=>{
+      for(const call of payload.data['q'+index].estimatedCalls){
+        const hasActual=Number.isFinite(Date.parse(call.actualArrivalTime||''))||
+          Number.isFinite(Date.parse(call.actualDepartureTime||''));
+        if(call.cancellation===true||(call.realtime!==true&&!hasActual)||
+          (call.predictionInaccurate===true&&!hasActual))continue;
+        const line=call.serviceJourney?.journeyPattern?.line;
+        const profile=byLine.get(String(line?.id||''))||byLine.get(String(line?.publicCode||''));
+        if(!profile||!call.serviceJourney?.id)continue;
+        const destination=call.destinationDisplay?.frontText||'';
+        const ranked=nodes.filter(n=>n.routes.includes(profile.id))
+          .map(node=>({node,score:score(node,profile,destination)}))
+          .filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
+        const reason=!ranked.length?'directionUnknown':
+          ranked[1]?.score===ranked[0].score?'directionAmbiguous':null;
+        if(reason){
+          const station=nodes[0]?.name||'unknown';
+          const dt=call.serviceJourney.directionType||'unspecified';
+          const key=[reason,station,profile.line.publicCode,destination,dt].join('|');
+          const previous=directionCases.get(key);
+          directionCases.set(key,{reason,station,line:profile.line.publicCode,
+            displayedDestination:destination,sourceDirectionType:dt,count:(previous?.count||0)+1});
+        }
+      }
+    });
+    safe.directionCases=[...directionCases.values()].sort((a,b)=>b.count-a.count).slice(0,15);
+    assert.equal(safe.directionCases.reduce((n,x)=>n+x.count,0),
+      diagnostics.rejected.directionUnknown+diagnostics.rejected.directionAmbiguous,
+      'Read-only direction audit must agree with motor rejections');
+
     console.log(JSON.stringify(safe));
   } catch(e) {
     Object.assign(safe,{
