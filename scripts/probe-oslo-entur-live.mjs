@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {metroQuayTargets, selectMetroEstimatedCalls} from '../core/engines/metro-arrival-estimates.mjs';
+import osloStaging from '../deploy/oslo-staging/entry.mjs';
+import {validatePixelFrame} from '../core/models/pixel-frame.mjs';
 
 const read=path=>JSON.parse(fs.readFileSync(new URL('../'+path,import.meta.url),'utf8'));
 const board=read('config/boards/oslo-metro-wizard-separate.json');
@@ -51,6 +53,38 @@ try {
     assert.equal(diagnostics.activeLeds,leds.length);
     for(const led of leds)assert(hardware.assignments.some(a=>a.physicalLed===led.id),
       'Invalid hardware LED id');
+    // End-to-end local Oslo staging execution with the SAME real provider
+    // response; no extra network request, no Cloudflare deploy or credentials.
+    const originalFetch=globalThis.fetch,originalNow=Date.now;
+    try {
+      Date.now=()=>now;
+      globalThis.fetch=async (url,options)=>{
+        assert.equal(String(url),profiles[0].positioning.endpoint,
+          'Staging must never reach another external endpoint');
+        assert.equal(options?.method,'POST');
+        return Response.json(payload);
+      };
+      const stageResponse=await osloStaging.fetch(new Request(
+        'https://local-staging.test/api/v1/frame/oslo-metro-wizard-separate',{
+          headers:{authorization:'Bearer local-only-oslo-test'}
+        }),{
+          OSLO_STAGING_ACCESS_TOKEN:'local-only-oslo-test',
+          OSLO_STAGING_COMMIT_SHA:'a'.repeat(40)
+        });
+      assert.equal(stageResponse.status,200,'Local Oslo staging must render real provider response');
+      const frame=await stageResponse.json();
+      const checked=validatePixelFrame(frame,{
+        expectedBoardProfile:board.id,expectedLedCount:201,now});
+      assert.equal(checked.valid,true,'PixelFrame validator must accept the Oslo frame');
+      assert.equal(frame.ledCount,201);
+      assert.equal(frame.leds.length,leds.length,
+        'Staging rendering must retain the same active LED count');
+      safe.pixelFrame={valid:true,ledCount:frame.ledCount,activeLeds:frame.leds.length,
+        outcome:stageResponse.headers.get('x-transitcore-source-outcome')};
+    } finally {
+      globalThis.fetch=originalFetch;Date.now=originalNow;
+    }
+
     Object.assign(safe,{
       stage:'validated',outcome:diagnostics.outcome,
       quaysAccepted:diagnostics.quaysAccepted,
