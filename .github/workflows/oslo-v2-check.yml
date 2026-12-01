@@ -1,0 +1,103 @@
+name: Oslo V2 diagnostics (tests only)
+on:
+  pull_request:
+    paths:
+      - 'core/engines/metro-arrival-estimates.mjs'
+      - 'worker/led-feed-worker.mjs'
+      - 'scripts/test-oslo-*.mjs'
+      - 'scripts/probe-oslo-entur-live.mjs'
+      - 'scripts/oslo-live-soak.mjs'
+      - 'scripts/test-feed-timing.mjs'
+      - 'deploy/oslo-staging/**'
+      - 'docs/OSLO_ARRIVAL_DIAGNOSTICS.md'
+      - '.github/workflows/oslo-v2-check.yml'
+permissions:
+  contents: read
+jobs:
+  oslo-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check (read-only)
+        run: |
+          node --check core/engines/metro-arrival-estimates.mjs
+          node --check worker/led-feed-worker.mjs
+          node --check scripts/test-oslo-actual-revisions.mjs
+      - name: Oslo complete source and LED regression
+        run: node scripts/test-oslo-network-map.mjs
+      - name: Isolated staging integration without secrets
+        run: node scripts/test-oslo-staging.mjs
+      - name: Revised actual / closed service regression
+        run: node scripts/test-oslo-actual-revisions.mjs
+      - name: Worker mock compatibility and timing
+        run: |
+          node scripts/test-feed-timing.mjs
+          node scripts/test-led-feed-worker.mjs
+
+  oslo-entur-live-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read-only Entur JourneyPlanner response, one request, no deploy
+        run: node scripts/probe-oslo-entur-live.mjs
+
+  oslo-live-soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify live Oslo staging data for 15 frames / 10-second intervals
+        env:
+          OSLO_SOAK_SAMPLES: '15'
+          OSLO_SOAK_INTERVAL_MS: '10000'
+        run: node scripts/oslo-live-soak.mjs
+      - name: Preserve aggregate diagnostics, no raw Entur data
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oslo-live-soak-report
+          path: oslo-live-soak-report.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  oslo-bundle-dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify staging configuration stays isolated
+        run: |
+          node --input-type=module -e "import fs from 'node:fs';import {validateConfig} from './scripts/oslo-staging-policy.mjs';validateConfig(JSON.parse(fs.readFileSync('deploy/oslo-staging/wrangler.json','utf8')));console.log('Isolated Oslo staging config valid');"
+      - name: Install pinned Wrangler (no Cloudflare credentials)
+        run: |
+          mkdir -p "$RUNNER_TEMP/oslo-tools"
+          npm --userconfig=/dev/null install --prefix "$RUNNER_TEMP/oslo-tools" --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org wrangler@4.43.0
+      - name: Package only Oslo Worker (DRY RUN ONLY - never deploy)
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          "$RUNNER_TEMP/oslo-tools/node_modules/.bin/wrangler" deploy --config deploy/oslo-staging/wrangler.json --name transitcore-oslo-staging --dry-run --outdir "$RUNNER_TEMP/oslo-bundle"
+          test -d "$RUNNER_TEMP/oslo-bundle"
+          echo "Oslo-specific Cloudflare Worker bundling: PASS (no upload, no deploy)"
