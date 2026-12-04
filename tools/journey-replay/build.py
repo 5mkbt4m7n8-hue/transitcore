@@ -1,0 +1,119 @@
+"""Rebuild the offline Journey Replay from an installed Live Shadow V2.35."""
+import argparse
+from collections import Counter, defaultdict
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import os
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("shadow", type=Path)
+parser.add_argument("days", nargs="+")
+parser.add_argument("--out", type=Path, default=Path("Journey-Replay.html"))
+args = parser.parse_args()
+root = args.shadow.resolve()
+engine = root / "engine/v223"
+tc = engine / "TransitCore"
+sys.path[:0] = [str(engine), str(tc / "tools/v217")]
+sys.dont_write_bytecode = True
+from session_quality import inspect, gps_identity
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def run(script, *paths, **options):
+    subprocess.run(["node", str(script), *map(str, paths)], check=True, **options)
+
+
+board = read(tc / "config/boards/trondheim-city-lines-catalog.json")
+patterns = read(tc / "config/gps/atb-journey-patterns-1-11.json")["lines"]
+nodes = defaultdict(list)
+for node in board["nodes"]:
+    nodes[node.get("quayId")].append(node)
+journeys = defaultdict(lambda: {"frames": defaultdict(list), "vm": {}, "gps": {}})
+sources = []
+totals = defaultdict(Counter)
+losses = []
+seen = set()
+
+for day in args.days:
+    sessions = sorted((root / "data/days" / day / "opptak").glob("*/rounds.json"))
+    if not sessions:
+        raise SystemExit(f"Ingen okter for {day}")
+    for rounds in sessions:
+        session = rounds.parent
+        quality, data = inspect(session)
+        data["session"] = session.name
+        sources.append([day, session.name, data["coverage"]])
+        packets = {p["file"]: p for p in data["packets"]}
+        with tempfile.TemporaryDirectory(dir=args.out.resolve().parent) as tmp:
+            inp, base, memory, comparison = (Path(tmp) / (k + ".json") for k in ("input", "base", "memory", "comparison"))
+            inp.write_text(json.dumps(data), encoding="utf-8")
+            run(engine / "replay.mjs", inp, base)
+            run(root / "engine/v231/route-memory.mjs", inp, memory, env={**os.environ, "RM": "3"})
+            run(root / "route-compare.mjs", base, memory, comparison)
+            windows = read(comparison)["windows"]
+            diagnostics = read(memory)["results"]
+            states = Path(tmp) / "states.json"
+            run(root / "engine/v231/state-diagnostics.mjs", inp, states)
+            baseline_diagnostics = read(states)["results"]
+        for window, diagnostic, baseline in zip(windows, diagnostics, baseline_diagnostics, strict=True):
+            if not window["decisions"]:
+                continue
+            date, line, trip, bus = window["identity"]
+            code = line.rsplit("_", 1)[-1]
+            ttl = window["ttl"]
+            identity = (date, line, trip, bus)
+            journey = journeys[identity]
+            for packet in data["packets"]:
+                if packet["service"] == "vm":
+                    for row in packet["rows"]:
+                        if (row["day"], row["line"], row["trip"], row["vehicle"]) == identity and not row["cancelled"]:
+                            journey["vm"][(row["recordedAt"], row.get("quay"))] = {**row, "received": packet["receivedAt"], "file": session.name + "/" + packet["file"]}
+                if packet["service"] == "gps":
+                    for row in packet["rows"]:
+                        if gps_identity(row) == (line, bus, trip, date):
+                            journey["gps"][row["lastUpdated"]] = row
+            for decision, extra, original in zip(window["decisions"], diagnostic["decisions"], baseline["decisions"], strict=True):
+                key = (identity, ttl, decision["sourceAt"])
+                count = totals[(date, code, ttl)]
+                count["frames"] += 1
+                if key in seen:
+                    count["repeated"] += 1
+                seen.add(key)
+                decision["A"]["diagnostics"] = extra["A"]["diagnostics"]
+                decision["B"]["diagnostics"] = original["B"]["diagnostics"]
+                packet = packets[decision["file"]]
+                decision["gps"] = next((r.get("location") for r in packet["rows"] if gps_identity(r) == (line, bus, trip, date)), None)
+                decision["session"] = session.name
+                for arm in "ABC":
+                    count[arm] += decision[arm]["locked"]
+                    count[arm + "conflict"] += decision[arm]["sequenceConflict"]
+                if decision["A"]["locked"] != decision["C"]["locked"]:
+                    count["Aonly" if decision["A"]["locked"] else "Conly"] += 1
+                if decision["A"]["locked"] and not decision["C"]["locked"]:
+                    losses.append([date, code, trip, bus, ttl, decision])
+                journey["frames"][ttl].append(decision)
+
+records = []
+for (date, line, trip, bus), journey in sorted(journeys.items()):
+    vm = sorted(journey["vm"].values(), key=lambda r: r["recordedAt"])
+    for frames in journey["frames"].values():
+        frames.sort(key=lambda d: (d["sourceAt"], d["receivedAt"]))
+        for d in frames:
+            d["vm"] = [i for i, row in enumerate(vm) if row["actualArrival"] is not None
+                       and row["actualDeparture"] is not None
+                       and row["actualArrival"] <= d["sourceAt"] <= row["actualDeparture"]]
+    records.append({"date": date, "line": line.rsplit("_", 1)[-1], "trip": trip, "bus": bus,
+                    "vm": vm, "gps": list(journey["gps"].values()), "frames": journey["frames"]})
+payload = {"journeys": records, "patterns": patterns, "nodes": {k: v for k,v in nodes.items() if k},
+           "leds": board["leds"], "sources": sources, "summary": [[*k, v] for k,v in sorted(totals.items())]}
+template = Path(__file__).with_name("replay.html").read_text(encoding="utf-8")
+args.out.write_text(template.replace("/*PAYLOAD*/null", json.dumps(payload, separators=(",", ":")).replace("<", "\\u003c")), encoding="utf-8")
+args.out.with_suffix(".avvik.json").write_text(json.dumps(losses, ensure_ascii=False, indent=2), encoding="utf-8")
+print(json.dumps(payload["summary"], indent=2))
+print("Turer", len(records), "A uten C", len(losses))
