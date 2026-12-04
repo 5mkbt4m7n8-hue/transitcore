@@ -33,6 +33,15 @@ Alle fire tidligere avvikstall ble gjenskapt. Datagrunnlaget har 319 unike turid
 
 Tonstadkrysset hadde 73/77/154 l�ser for A/B/C ved 180 s og 66/78/154 ved 240 s. Lerkendal hadde 291/294/298 ved 180 s og 291/296/297 ved 240 s. Dette er frames, s� tallene kan omfatte flere m�linger av samme passering.
 
+| TTL | VM-stottede A / B / C | VM-motstrid A / B / C | Uavklart A / B / C | Sekvenskonflikt A / B / C |
+| ---: | ---: | ---: | ---: | ---: |
+| 180 s | 3 103 / 3 143 / 3 275 | 0 / 0 / 0 | 11 483 / 11 443 / 11 311 | 482 / 435 / 354 |
+| 240 s | 3 141 / 3 207 / 3 297 | 0 / 0 / 0 | 11 445 / 11 379 / 11 289 | 501 / 410 / 369 |
+
+Retrospektiv VM stottet A i 15 av 39 A-uten-C-frames ved 180 s og 14 av 29 ved 240 s. Resten var uavklart. Ved Tonstadkrysset stottet VM 46/49/98 frames for A/B/C ved 180 s og 41/49/98 ved 240 s. Ved Lerkendal var tallene 117/118/120 og 114/118/119.
+
+Ni eksisterende GPS-, audit- og visningsrelaterte testskript passerte p� den lokale repositoriekopien. Replay-regresjonen kjorte med det genererte datasettet i Node p� Windows og sjekket tellem�l, GPS-tid, kandidatens LED-indeks og hopp til avvik.
+
 ## Videre m�ling
 
 - Arkiver SIRI-ET/dated journey pattern med datert turreferanse, driftsdato, linje, retning, stoppindeks, StopPlace og quay, planlagt og faktisk ankomst/avgang, mottakstid og kansellering.
