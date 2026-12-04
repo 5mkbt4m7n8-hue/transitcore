@@ -16,7 +16,7 @@
 <div id="motors" class="grid"></div>
 <div class="grid"><section><h2>GPS</h2><pre id="gps"></pre><details><summary>Alle identitetskoblede GPS-punkter</summary><pre id="allgps"></pre></details></section><section><h2>SIRI-VM</h2><pre id="vm"></pre><details><summary>Alle identitetskoblede VM-observasjoner</summary><pre id="allvm"></pre></details><p>SIRI-ET er uavklart for disse opptakene.</p></section></div>
 <section><h2>Planlagt holdeplassrekkefolge</h2><p>Mulige varianter fra rutekatalogen. Eksakt variant for turen er uavklart.</p><div id="route"></div></section>
-<section><h2>Stop Audit</h2><p>Rader for valgt dato, linje og TTL. Bevis vurderes per GPS-beslutning. LED-visning og LED-forsinkelse er uavklart uten registrert tavleframe.</p><div id="audit" class="table"></div><details><summary>L�ser og sekvenskonflikter per dagsvindu</summary><div id="summary" class="table"></div></details></section>
+<section><h2>Stop Audit</h2><p>Rader for valgt dato, linje og TTL. LED-visning og LED-forsinkelse er uavklart uten registrert tavleframe.</p><label>Filtrer holdeplass <input id="audit-stop" type="search"></label><div id="audit" class="table"></div><details><summary>L�ser og sekvenskonflikter per dagsvindu</summary><div id="summary" class="table"></div></details></section>
 <script>
 const data=/*PAYLOAD*/null;
 const $=id=>document.getElementById(id);
@@ -86,13 +86,18 @@ function audit(){
   for(const j of data.journeys.filter(j=>j.date===$('date').value&&j.line===$('line').value)){
     for(const d of j.frames[ttl]??[]) for(const a of arms){
       const m=d[a], q=quays(m), key=a+' � '+(q.length===1?name(q[0])+' ('+q[0]+')':'Uavklart');
-      if(!groups.has(key))groups.set(key,{t:new Set(),p:new Set(),f:0,l:0,s:0,c:0,u:0});
+      if(!groups.has(key))groups.set(key,{t:new Set(),p:new Set(),events:new Set(),f:0,l:0,s:0,c:0,u:0});
       const g=groups.get(key), id=json([j.bus,j.trip]);
       g.t.add(id);g.p.add(json([id,d.sourceAt]));g.f++;g.l+=m.locked;
       const v=verdict(d,m,j);g[v==='Stottet av VM'?'s':v==='Motstrid med VM'?'c':'u']++;
+      if(v!=='Uavklart')for(const i of d.vm){
+        const r=j.vm[i];
+        if(r.received>d.receivedAt&&r.direction&&r.quay)g.events.add(json([id,r.quay,r.actualArrival,r.actualDeparture]));
+      }
     }
   }
-  $('audit').innerHTML=table(['Motor � holdeplass','Turer','Unike GPS-tider','Frames','L�ser','VM-stottet','VM-motstrid','Uavklart','LED-status'],[...groups].sort().map(([k,g])=>[k,g.t.size,g.p.size,g.f,g.l,g.s,g.c,g.u,'Uavklart']));
+  const filter=($('audit-stop').value??'').toLowerCase();
+  $('audit').innerHTML=table(['Motor � holdeplass','Turer','Unike GPS-tider','Frames','L�ser','VM-stottet','VM-motstrid','Uavklart','VM-passeringer','LED-status'],[...groups].sort().filter(([k])=>k.toLowerCase().includes(filter)).map(([k,g])=>[k,g.t.size,g.p.size,g.f,g.l,g.s,g.c,g.u,g.events.size,'Uavklart']));
 }
 function render(){
   const i=+$('seek').value,d=frames[i];
@@ -114,6 +119,7 @@ function tick(){
   timer=setTimeout(()=>{$('seek').value=i+1;render();tick();},Math.max(10,delay));
 }
 for(const id of ['date','line','bus','trip','ttl'])$(id).onchange=select;
+$('audit-stop').oninput=audit;
 $('seek').oninput=()=>{stop();render();};
 $('play').onclick=()=>{if(timer){stop();return;}if(frames.length<2)return;if(+$('seek').value>=frames.length-1){$('seek').value=0;render();}$('play').textContent='Pause';tick();};
 $('speed').onchange=()=>{if(timer){clearTimeout(timer);tick();}};
