@@ -69,15 +69,6 @@ for day in args.days:
             ttl = window["ttl"]
             identity = (date, line, trip, bus)
             journey = journeys[identity]
-            for packet in data["packets"]:
-                if packet["service"] == "vm":
-                    for row in packet["rows"]:
-                        if (row["day"], row["line"], row["trip"], row["vehicle"]) == identity and not row["cancelled"]:
-                            journey["vm"][(row["recordedAt"], row.get("quay"))] = {**row, "received": packet["receivedAt"], "file": session.name + "/" + packet["file"]}
-                if packet["service"] == "gps":
-                    for row in packet["rows"]:
-                        if gps_identity(row) == (line, bus, trip, date):
-                            journey["gps"][row["lastUpdated"]] = row
             for decision, extra, original in zip(window["decisions"], diagnostic["decisions"], baseline["decisions"], strict=True):
                 key = (identity, ttl, decision["sourceAt"])
                 count = totals[(date, code, ttl)]
@@ -99,6 +90,25 @@ for day in args.days:
                     losses.append([date, code, trip, bus, ttl, decision])
                 journey["frames"][ttl].append(decision)
 
+for day, session, _ in sources:
+    _, data = inspect(root / "data/days" / day / "opptak" / session)
+    for packet in data["packets"]:
+        for row in packet["rows"]:
+            if packet["service"] == "vm" and not row["cancelled"]:
+                identity = (row["day"], row["line"], row["trip"], row["vehicle"])
+                if identity in journeys:
+                    key = (row["recordedAt"], row.get("quay"), row["actualArrival"], row["actualDeparture"], row["direction"])
+                    vm = journeys[identity]["vm"]
+                    previous = vm.get(key)
+                    if previous is None or packet["receivedAt"] < previous["received"]:
+                        vm[key] = {**row, "received": packet["receivedAt"], "file": session + "/" + packet["file"]}
+            if packet["service"] == "gps":
+                key = gps_identity(row)
+                if key is not None:
+                    line, bus, trip, date = key
+                    if (date, line, trip, bus) in journeys:
+                        journeys[(date, line, trip, bus)]["gps"][row["lastUpdated"]] = row
+
 records = []
 for (date, line, trip, bus), journey in sorted(journeys.items()):
     vm = sorted(journey["vm"].values(), key=lambda r: r["recordedAt"])
@@ -109,7 +119,7 @@ for (date, line, trip, bus), journey in sorted(journeys.items()):
                        and row["actualDeparture"] is not None
                        and row["actualArrival"] <= d["sourceAt"] <= row["actualDeparture"]]
     records.append({"date": date, "line": line.rsplit("_", 1)[-1], "trip": trip, "bus": bus,
-                    "vm": vm, "gps": list(journey["gps"].values()), "frames": journey["frames"]})
+                    "vm": vm, "gps": sorted(journey["gps"].values(), key=lambda r: r["lastUpdated"]), "frames": journey["frames"]})
 payload = {"journeys": records, "patterns": patterns, "nodes": {k: v for k,v in nodes.items() if k},
            "leds": board["leds"], "sources": sources, "summary": [[*k, v] for k,v in sorted(totals.items())]}
 template = Path(__file__).with_name("replay.html").read_text(encoding="utf-8")
