@@ -4,6 +4,10 @@
 <style>
 :root{color-scheme:dark;font:15px system-ui;background:#10171e;color:#eaf0f5}body{max-width:1250px;margin:auto;padding:24px}h1{margin:0;color:#a5e5dc}h2{font-size:1.2rem}small,p{color:#b9c9d3}select,button{font:inherit;padding:.45rem;background:#24333e;color:inherit;border:1px solid #506574;border-radius:5px}button{cursor:pointer}label{display:inline-grid;gap:4px;margin:4px}input[type=range]{width:100%}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}section,article{border:1px solid #39505e;background:#17232c;padding:14px;border-radius:8px;margin-block:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}summary{cursor:pointer}.warn{color:#ffcc84}.ok{color:#a5e5dc}.strip{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0}.led{width:9px;height:9px;border-radius:50%;background:#405663}.lit{background:#f6d583;box-shadow:0 0 6px #ffcd60}.table{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:right;border-bottom:1px solid #39505e;padding:5px 8px}td:first-child,th:first-child{text-align:left}
 </style>
+<style>
+.board-pixels{display:grid;grid-template-columns:repeat(40,minmax(0,1fr));gap:2px;margin:12px 0}
+.board-pixels span{aspect-ratio:1;border-radius:50%;background:#405663}
+</style>
 <header><h1>Journey Replay V1.1 & Stop Audit</h1><p>InTransit · Trondheim · lokalt opptak · klokkeslett i Europe/Oslo</p></header>
 <section>
 <label>Dato<select id="date"></select></label><label>Linje<select id="line"></select></label><label>Buss<select id="bus"></select></label><label>Tur<select id="trip"></select></label>
@@ -119,6 +123,16 @@ function audit(){
   };
   $('audit').innerHTML=table(['Motor · holdeplass','Turer','Unike GPS-tider','Frames','Låser','VM-støttet','VM-motstrid','Uavklart','VM-passeringer'],[...groups].sort().filter(([k])=>k.toLowerCase().includes(filter)).map(([k,g])=>[k,g.t.size,g.p.size,g.f,g.l,g.s,g.c,g.u,passageCount(g.events)]));
 }
+function boardPixels(leds){
+  if(!leds)return '';
+  const byId=new Map(leds.map(led=>[led.id,led]));
+  const dot=(_,id)=>{
+    const led=byId.get(id);
+    const color=led?.rgb?.map(channel=>Math.max(0,Math.min(255,Number(channel)||0))).join(',');
+    return '<span title="LED '+id+'"'+(color?' style="background:rgb('+color+')"':'')+'></span>';
+  };
+  return '<div class="board-pixels" aria-hidden="true">'+Array.from({length:data.leds.count},dot).join('')+'</div>';
+}
 function render(){
   const i=+$('seek').value,d=frames[i];
   $('clock').textContent=d?time(d.sourceAt)+' · GPS '+(i+1)+' / '+frames.length:'Ingen beslutninger';
@@ -142,7 +156,7 @@ function render(){
     const m=d[a], q=quays(m);
     const leds=timeline.simulation.frames[$('ttl').value]?.[d.file]?.[a];
     const pixels=leds?.map(({id,rgb,brightness,state})=>`<li aria-label="LED ${id}">LED ${id} · ${esc(state)} · RGB ${esc(rgb?.join(', '))} · Lysstyrke ${esc(brightness)}</li>`).join('');
-    return '<article><h2>'+a+' · '+labels[i]+'</h2><p>'+esc([m.direction??'Uavklart',m.locked?'Låst':'Ingen lås',m.accepted?'Akseptert':'Avvist'].join(' · '))+'</p><p>'+esc(q.map(x=>name(x)+' · '+x).join(', ')||'Uavklart holdeplass')+'</p><p>'+esc(verdict(d,m,journey))+'</p><h3>Simulert LED-frame</h3><p>'+esc(timeline.simulation.mapping.fingerprint)+'</p>'+(pixels?'<ul>'+pixels+'</ul>':leds?'Ingen aktive LED-er':'Ukjent')+'<details><summary>Beslutningsgrunnlag</summary><p>Forrige, aktuell og neste holdeplass i motorens hypoteser</p><pre>'+esc(neighbors(m,journey.line).join('\n')||'Uavklart')+'</pre><pre>'+esc(json(m))+'</pre></details></article>';
+    return '<article><h2>'+a+' · '+labels[i]+'</h2><p>'+esc([m.direction??'Uavklart',m.locked?'Låst':'Ingen lås',m.accepted?'Akseptert':'Avvist'].join(' · '))+'</p><p>'+esc(q.map(x=>name(x)+' · '+x).join(', ')||'Uavklart holdeplass')+'</p><p>'+esc(verdict(d,m,journey))+'</p><h3>Simulert LED-frame</h3><p>'+esc(timeline.simulation.mapping.fingerprint)+'</p>'+boardPixels(leds)+(pixels?'<ul>'+pixels+'</ul>':leds?'Ingen aktive LED-er':'Ukjent')+'<details><summary>Beslutningsgrunnlag</summary><p>Forrige, aktuell og neste holdeplass i motorens hypoteser</p><pre>'+esc(neighbors(m,journey.line).join('\n')||'Uavklart')+'</pre><pre>'+esc(json(m))+'</pre></details></article>';
   }).join(''):'';
 
 }
