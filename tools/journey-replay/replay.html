@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="nb"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>InTransit � Journey Replay & Stop Audit</title>
+<title>InTransit · Journey Replay & Stop Audit</title>
 <style>
 :root{color-scheme:dark;font:15px system-ui;background:#10171e;color:#eaf0f5}body{max-width:1250px;margin:auto;padding:24px}h1{margin:0;color:#a5e5dc}h2{font-size:1.2rem}small,p{color:#b9c9d3}select,button{font:inherit;padding:.45rem;background:#24333e;color:inherit;border:1px solid #506574;border-radius:5px}button{cursor:pointer}label{display:inline-grid;gap:4px;margin:4px}input[type=range]{width:100%}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}section,article{border:1px solid #39505e;background:#17232c;padding:14px;border-radius:8px;margin-block:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}summary{cursor:pointer}.warn{color:#ffcc84}.ok{color:#a5e5dc}.strip{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0}.led{width:9px;height:9px;border-radius:50%;background:#405663}.lit{background:#f6d583;box-shadow:0 0 6px #ffcd60}.table{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:right;border-bottom:1px solid #39505e;padding:5px 8px}td:first-child,th:first-child{text-align:left}
 </style>
-<header><h1>Journey Replay & Stop Audit</h1><p>InTransit � Trondheim � lokalt opptak � klokkeslett i Europe/Oslo</p></header>
+<header><h1>Journey Replay V1.1 & Stop Audit</h1><p>InTransit · Trondheim · lokalt opptak · klokkeslett i Europe/Oslo</p></header>
 <section>
 <label>Dato<select id="date"></select></label><label>Linje<select id="line"></select></label><label>Buss<select id="bus"></select></label><label>Tur<select id="trip"></select></label>
 <label>TTL<select id="ttl"><option>180</option><option>240</option></select></label>
@@ -14,9 +14,14 @@
 <p id="clock" aria-live="polite"></p><p id="status" class="warn"></p>
 </section>
 <div id="motors" class="grid"></div>
-<div class="grid"><section><h2>GPS</h2><pre id="gps"></pre><details><summary>Alle identitetskoblede GPS-punkter</summary><pre id="allgps"></pre></details></section><section><h2>SIRI-VM</h2><pre id="vm"></pre><details><summary>Alle identitetskoblede VM-observasjoner</summary><pre id="allvm"></pre></details><p>SIRI-ET er uavklart for disse opptakene.</p></section></div>
-<section><h2>Planlagt holdeplassrekkefolge</h2><p>Mulige varianter fra rutekatalogen. Eksakt variant for turen er uavklart.</p><div id="route"></div></section>
-<section><h2>Stop Audit</h2><p>Rader for valgt dato, linje og TTL. LED-visning og LED-forsinkelse er uavklart uten registrert tavleframe.</p><label>Filtrer holdeplass <input id="audit-stop" type="search"></label><div id="audit" class="table"></div><details><summary>L�ser og sekvenskonflikter per dagsvindu</summary><div id="summary" class="table"></div></details></section>
+<div class="grid"><section><h2>Publisert LED-frame</h2><pre id="published"></pre></section>
+<section><h2>Påført LED-frame</h2><p id="applied"></p></section>
+<section><h2>SIRI-ET for turen</h2><pre id="et"></pre></section></div>
+<section><h2>Prioriterte A-avvik</h2><label>Passering eller GPS-punkt <select id="priority"></select></label>
+<button id="open-priority">Vis på tidslinjen</button></section>
+<div class="grid"><section><h2>GPS</h2><pre id="gps"></pre><details><summary>Alle identitetskoblede GPS-punkter</summary><pre id="allgps"></pre></details></section><section><h2>SIRI-VM</h2><pre id="vm"></pre><details><summary>Alle identitetskoblede VM-observasjoner</summary><pre id="allvm"></pre></details></section></div>
+<section><h2>Planlagt holdeplassrekkefølge</h2><p>Mulige varianter fra rutekatalogen. Eksakt variant for turen er uavklart.</p><div id="route"></div></section>
+<section><h2>Stop Audit</h2><p>Rader for valgt dato, linje og TTL. LED-visning og LED-forsinkelse er uavklart uten registrert tavleframe.</p><label>Filtrer holdeplass <input id="audit-stop" type="search"></label><div id="audit" class="table"></div><details><summary>Låser og sekvenskonflikter per dagsvindu</summary><div id="summary" class="table"></div></details></section>
 <script>
 const data=/*PAYLOAD*/null;
 const $=id=>document.getElementById(id);
@@ -27,8 +32,6 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const json=x=>JSON.stringify(x,null,2);
 const name=q=>data.nodes[q]?.[0]?.name??q??'Uavklart';
 const quays=d=>d.diagnostics?.quays??[];
-const map=(d,line)=>d.accepted&&d.locked&&quays(d).length===1
-  ? (data.nodes[quays(d)[0]]??[]).filter(n=>n.routes.includes('atb-bus-'+line+'-live')&&Number.isInteger(n.led)) : [];
 const views=d=>arms.map(a=>d[a]);
 function differs(d){
   return new Set(views(d).map(m=>json([m.accepted,m.locked,m.direction,m.sequenceConflict,quays(m)]))).size>1;
@@ -43,7 +46,7 @@ function verdict(d,m,j){
   const identities=new Set(evidence.map(r=>json([r.quay,r.direction.toLowerCase()])));
   if(identities.size!==1||!m.accepted||quays(m).length!==1||!m.direction)return 'Uavklart';
   const r=evidence[0];
-  return r.quay===quays(m)[0]&&r.direction.toLowerCase()===m.direction?'Stottet av VM':'Motstrid med VM';
+  return r.quay===quays(m)[0]&&r.direction.toLowerCase()===m.direction?'Støttet av VM':'Motstrid med VM';
 }
 function neighbors(m,line){
   const patterns=data.patterns[line].patterns.filter(p=>['inbound','outbound'].includes(p.directionType)
@@ -60,7 +63,7 @@ function options(id,values){
   if(values.includes(old))s.value=old;
 }
 function stop(){clearTimeout(timer);timer=null;$('play').textContent='Spill av';}
-function select(){
+function select(previous){
   stop();
   let rows=data.journeys;
   for(const key of ['date','line','bus','trip']){
@@ -70,10 +73,12 @@ function select(){
   journey=rows[0];
   frames=journey?.frames[$('ttl').value]??[];
   $('seek').max=Math.max(0,frames.length-1);
-  $('seek').value=0;
+  const aligned = previous && frames.findIndex(d => d.timeline===previous.timeline &&
+    d.file===previous.file && d.sourceAt===previous.sourceAt && d.receivedAt===previous.receivedAt);
+  $('seek').value=aligned>=0 && previous ? aligned : 0;
   $('allgps').textContent=json(journey?.gps??[]);
   $('allvm').textContent=json(journey?.vm??[]);
-  $('route').innerHTML=(data.patterns[journey?.line]?.patterns??[]).map(p=>'<details><summary>'+esc(p.directionType+' � '+p.name+' � '+p.id)+'</summary><ol>'+p.quays.map(q=>'<li>'+esc(name(q)+' � '+q)+'</li>').join('')+'</ol></details>').join('');
+  $('route').innerHTML=(data.patterns[journey?.line]?.patterns??[]).map(p=>'<details><summary>'+esc(p.directionType+' · '+p.name+' · '+p.id)+'</summary><ol>'+p.quays.map(q=>'<li>'+esc(name(q)+' · '+q)+'</li>').join('')+'</ol></details>').join('');
   audit();
   render();
 }
@@ -85,32 +90,61 @@ function audit(){
   const ttl=$('ttl').value;
   for(const j of data.journeys.filter(j=>j.date===$('date').value&&j.line===$('line').value)){
     for(const d of j.frames[ttl]??[]) for(const a of arms){
-      const m=d[a], q=quays(m), key=a+' � '+(q.length===1?name(q[0])+' ('+q[0]+')':'Uavklart');
-      if(!groups.has(key))groups.set(key,{t:new Set(),p:new Set(),events:new Set(),f:0,l:0,s:0,c:0,u:0});
+      const m=d[a], q=quays(m), key=a+' · '+(q.length===1?name(q[0])+' ('+q[0]+')':'Uavklart');
+      if(!groups.has(key))groups.set(key,{t:new Set(),p:new Set(),events:new Map(),f:0,l:0,s:0,c:0,u:0});
       const g=groups.get(key), id=json([j.bus,j.trip]);
       g.t.add(id);g.p.add(json([id,d.sourceAt]));g.f++;g.l+=m.locked;
-      const v=verdict(d,m,j);g[v==='Stottet av VM'?'s':v==='Motstrid med VM'?'c':'u']++;
+      const v=verdict(d,m,j);g[v==='Støttet av VM'?'s':v==='Motstrid med VM'?'c':'u']++;
       if(v!=='Uavklart')for(const i of d.vm){
         const r=j.vm[i];
-        if(r.received>d.receivedAt&&r.direction&&r.quay)g.events.add(json([id,r.quay,r.actualArrival,r.actualDeparture]));
+        if(r.received>d.receivedAt&&r.direction&&r.quay){
+          const event=json([id,r.quay,r.direction.toLowerCase()]);
+          if(!g.events.has(event))g.events.set(event,[]);
+          g.events.get(event).push([r.actualArrival,r.actualDeparture]);
+        }
       }
     }
   }
   const filter=($('audit-stop').value??'').toLowerCase();
-  $('audit').innerHTML=table(['Motor � holdeplass','Turer','Unike GPS-tider','Frames','L�ser','VM-stottet','VM-motstrid','Uavklart','VM-passeringer','LED-status'],[...groups].sort().filter(([k])=>k.toLowerCase().includes(filter)).map(([k,g])=>[k,g.t.size,g.p.size,g.f,g.l,g.s,g.c,g.u,g.events.size,'Uavklart']));
+  const passageCount=events=>{
+    let total=0;
+    for(const intervals of events.values()){
+      let lastEnd=-Infinity;
+      for(const [start,end] of intervals.sort((a,b)=>a[0]-b[0])){
+        if(start>lastEnd)total++;
+        lastEnd=Math.max(lastEnd,end);
+      }
+    }
+    return total;
+  };
+  $('audit').innerHTML=table(['Motor · holdeplass','Turer','Unike GPS-tider','Frames','Låser','VM-støttet','VM-motstrid','Uavklart','VM-passeringer'],[...groups].sort().filter(([k])=>k.toLowerCase().includes(filter)).map(([k,g])=>[k,g.t.size,g.p.size,g.f,g.l,g.s,g.c,g.u,passageCount(g.events)]));
 }
 function render(){
   const i=+$('seek').value,d=frames[i];
-  $('clock').textContent=d?time(d.sourceAt)+' � GPS '+(i+1)+' / '+frames.length:'Ingen beslutninger';
+  $('clock').textContent=d?time(d.sourceAt)+' · GPS '+(i+1)+' / '+frames.length:'Ingen beslutninger';
   $('status').textContent=d&&differs(d)?'Motorene avviker i denne framen.':'';
   $('gps').textContent=d?json({position:d.gps,sourceAt:time(d.sourceAt),receipt:time(d.receivedAt),file:d.session+'/'+d.file}):'';
   const latest=d?journey.vm.filter(x=>x.received<=d.receivedAt).at(-1):null;
   $('vm').textContent=d?json({latest,reportedPassages:d.vm.map(i=>journey.vm[i])}):'';
+  const timeline=d&&data.timelines[d.timeline];
+  const published=timeline?.published.filter(row=>row.received<=d.receivedAt).at(-1);
+  const frame=published&&timeline.publishedFrames[published.frame];
+  $('published').textContent=frame?json({mottatt:time(published.received), fil:published.file,
+    status:Number.isFinite(frame.ttlSeconds)&&published.generated+frame.ttlSeconds<d.receivedAt?'UTLØPT':'OBSERVERTE DATA',
+    frame}):'Ukjent ved valgt tidspunkt';
+  $('applied').textContent='Ukjent. Ingen observerbar bekreftelse på hvilken frame tavlen påførte.';
+  const snapshots=d?(journey.et[d.timeline]??[]).filter(row=>row.received<=d.receivedAt):[];
+  const latestReceipt=snapshots.at(-1)?.received;
+  const et=snapshots.filter(row=>row.received===latestReceipt);
+  $('et').textContent=et.length?json({status:et.length>1?'FLERE KANDIDATER':et[0].partial?'DELVIS':'OBSERVERT',
+    kandidater:et}):'Ukjent ved valgt tidspunkt';
   $('motors').innerHTML=d?arms.map((a,i)=>{
-    const m=d[a], q=quays(m), n=map(m,journey.line), idx=n.length===1?n[0].led:null;
-    const strip=idx===null?'': '<div class="strip" aria-label="LED '+idx+'">'+Array.from({length:data.leds.count},(_,i)=>'<span title="'+i+'" class="led '+(i===idx?'lit':'')+'"></span>').join('')+'</div>';
-    return '<article><h2>'+a+' � '+labels[i]+'</h2><p>'+esc([m.direction??'Uavklart',m.locked?'L�st':'Ingen l�s',m.accepted?'Akseptert':'Avvist'].join(' � '))+'</p><p>'+esc(q.map(x=>name(x)+' � '+x+' � '+(data.nodes[x]?.[0]?.stationId??'StopPlace uavklart')).join(', ')||'Uavklart holdeplass')+'</p><p>'+esc(verdict(d,m,journey))+'</p><p>'+(idx===null?'LED uavklart':'Katalogkandidat LED '+idx+' � tavleframe uavklart')+'</p>'+strip+'<details><summary>Beslutningsgrunnlag</summary><p>Forrige, aktuell og neste holdeplass i motorens hypoteser</p><pre>'+esc(neighbors(m,journey.line).join('\n')||'Uavklart')+'</pre><pre>'+esc(json(m))+'</pre></details></article>';
+    const m=d[a], q=quays(m);
+    const leds=timeline.simulation.frames[$('ttl').value]?.[d.file]?.[a];
+    const pixels=leds?.map(({id,rgb,brightness,state})=>`<li aria-label="LED ${id}">LED ${id} · ${esc(state)} · RGB ${esc(rgb?.join(', '))} · Lysstyrke ${esc(brightness)}</li>`).join('');
+    return '<article><h2>'+a+' · '+labels[i]+'</h2><p>'+esc([m.direction??'Uavklart',m.locked?'Låst':'Ingen lås',m.accepted?'Akseptert':'Avvist'].join(' · '))+'</p><p>'+esc(q.map(x=>name(x)+' · '+x).join(', ')||'Uavklart holdeplass')+'</p><p>'+esc(verdict(d,m,journey))+'</p><h3>Simulert LED-frame</h3><p>'+esc(timeline.simulation.mapping.fingerprint)+'</p>'+(pixels?'<ul>'+pixels+'</ul>':leds?'Ingen aktive LED-er':'Ukjent')+'<details><summary>Beslutningsgrunnlag</summary><p>Forrige, aktuell og neste holdeplass i motorens hypoteser</p><pre>'+esc(neighbors(m,journey.line).join('\n')||'Uavklart')+'</pre><pre>'+esc(json(m))+'</pre></details></article>';
   }).join(''):'';
+
 }
 function tick(){
   const i=+$('seek').value;
@@ -118,7 +152,21 @@ function tick(){
   const delay=(frames[i+1].sourceAt-frames[i].sourceAt)*1000/+$('speed').value;
   timer=setTimeout(()=>{$('seek').value=i+1;render();tick();},Math.max(10,delay));
 }
-for(const id of ['date','line','bus','trip','ttl'])$(id).onchange=select;
+for(const id of ['date','line','bus','trip'])$(id).onchange=()=>select();
+$('ttl').onchange=()=>select(frames[+$('seek').value]);
+$('open-priority').onclick=()=>{
+  const group=data.priority[+$('priority').value];
+  if(!group)return;
+  const ref=group.decisions.find(r=>String(r.ttl)===$('ttl').value)??group.decisions[0];
+  for(const key of ['date','line','bus','trip']){
+    $(key).value=group[key];
+    select();
+  }
+  $('ttl').value=String(ref.ttl);
+  select();
+  $('seek').value=ref.index;
+  render();
+};
 $('audit-stop').oninput=audit;
 $('seek').oninput=()=>{stop();render();};
 $('play').onclick=()=>{if(timer){stop();return;}if(frames.length<2)return;if(+$('seek').value>=frames.length-1){$('seek').value=0;render();}$('play').textContent='Pause';tick();};
@@ -131,6 +179,9 @@ $('export').onclick=()=>{
   const link=document.createElement('a');link.href=url;link.download='intransit-avvik.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 if(data){
+  $('priority').replaceChildren(...data.priority.map((g,i)=>new Option(
+    [g.vmSupported?'VM-støttet':'Uavklart',name(g.quay),g.direction,g.date,'linje '+g.line,g.bus,time(g.start),
+      'TTL '+[...new Set(g.decisions.map(d=>d.ttl))].sort().join('/')].filter(Boolean).join(' · '), String(i))));
   $('summary').innerHTML=table(['Dato','Linje','TTL','Frames','Gjentatte','A','B','C','C - A','A uten C','C uten A','Konflikt A/B/C'],data.summary.map(([d,l,t,c])=>[d,l,t,c.frames,c.repeated??0,c.A,c.B,c.C,c.C-c.A,c.Aonly??0,c.Conly??0,[c.Aconflict,c.Bconflict,c.Cconflict].join('/')]));
   select();
 }

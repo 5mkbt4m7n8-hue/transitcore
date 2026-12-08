@@ -55,4 +55,4 @@ for(const ttl of [180,240]){
   summary.lossJourneys=lossJourneys.size;
 }
 console.log(JSON.stringify(out,null,2));
-if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify(losses,null,2)+'\n');
+if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify(data.priority ?? losses,null,2)+'\n');
