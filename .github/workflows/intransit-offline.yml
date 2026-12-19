@@ -1,0 +1,34 @@
+name: InTransit Trondheim offline
+on:
+  pull_request:
+    paths:
+      - 'tools/live-shadow/**'
+      - 'tools/journey-replay/**'
+      - 'scripts/*siri_trip.py'
+      - 'scripts/*8874*'
+      - 'scripts/fixtures/gps-8874*'
+      - '.github/workflows/intransit-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python -B tools/live-shadow/package.py .build/shadow
+      - run: python -B .build/shadow/verify.py --node node
+      - run: python -B tools/live-shadow/test_evidence.py .build/shadow
+      - run: python -B scripts/test_siri_trip.py
+      - run: node scripts/test-gps-v222-8874-regression.mjs
+      - run: node scripts/test-trondheim-gps-v25.mjs
+      - run: node --check tools/journey-replay/simulate-board.mjs

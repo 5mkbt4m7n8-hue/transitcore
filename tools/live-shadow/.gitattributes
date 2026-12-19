@@ -1,0 +1,4 @@
+runtime/engine/** -text
+runtime/route-compare.mjs -text
+runtime/*.cmd text eol=lf
+runtime/*.ps1 text eol=lf
