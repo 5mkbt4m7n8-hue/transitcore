@@ -7,8 +7,12 @@ import board from '../../config/boards/trondheim-city-lines-catalog.json' with {
 import patterns from '../../config/gps/atb-journey-patterns-1-11.json' with {type:'json'};
 import {sequenceResolver,combinedResolver} from '../../core/engines/trondheim-sequence.mjs';
 const args=process.argv.slice(2);
-const compare=args.includes('--abc');
-const [root,output]=args.filter(a=>a!=='--abc');
+import {distance} from '../../core/frame/mapping-support.mjs';
+const recover=args.includes('--recover');
+const audit=args.includes('--audit');
+const cases=[];
+const compare=recover || audit || args.includes('--abc');
+const [root,output]=args.filter(a=>a!=='--abc' && a!=='--audit' && a!=='--recover');
 const strategies=['base','ab','abc','combined'];
 const stats=Object.fromEntries(strategies.map(k=>[k,{chosen:0,agree:0,disagree:0,unknown:0,fixed:0,broken:0,addedRight:0,addedWrong:0}]));
 if (!root) throw Error('Expected root containing YYYY-MM-DD/opptak/session/rounds.json');
@@ -40,12 +44,17 @@ for (const day of readdirSync(root).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d))) {
   }
 }
 if (!packets.length) throw Error('No complete GPS packets');
-const make=(ttl,depth)=>createTrondheimTracker({board,profiles,memoryMs:ttl*1000,
-  resolveSequence:depth===4 ? combinedResolver(board,patterns.lines) : depth && sequenceResolver(board,patterns.lines,depth)});
+const make=(ttl,depth)=>createTrondheimTracker({board,profiles,audit:audit && depth===4 && ttl===240,memoryMs:ttl*1000,
+  resolveSequence:depth===4 ? combinedResolver(board,patterns.lines,recover) : depth && sequenceResolver(board,patterns.lines,depth)});
 const trackers=compare?[make(180,4),make(240,4),make(240),make(240,2),make(240,3)]:[make(180),make(240)];
 const report={sessions,packets:packets.length,observations:0,sharedLedFrames:0,secondary:0,
   offRouteCandidates:0,unlistedLine:0,reasons:{},vmReasons:{},vm:{agree:0,disagree:0,unresolved:0},ttlDifferences:0};
 const days={};
+const delta={changed:0,corrected:0,regressed:0,unverified:0};
+const previous=recover && makePrevious();
+function makePrevious() {
+  return createTrondheimTracker({board,profiles,resolveSequence:combinedResolver(board,patterns.lines)});
+}
 const names=new Map(board.nodes.map(n=>[n.stationId,n.name]));
 const seen=new Map(), frames=[];
 for (const {at,path} of packets.sort((a,b)=>a.at-b.at)) {
@@ -67,6 +76,7 @@ for (const {at,path} of packets.sort((a,b)=>a.at-b.at)) {
   });
   const [short,snapshot,base,ab,abc]=trackers.map(update=>update(vehicles,at));
   const alternatives=[base,ab,abc].map(s=>new Map(s?.visible.map(p=>[p.id,p])));
+  const prior=recover && new Map(previous(vehicles,at).visible.map(v=>[v.id,v]));
   const shortLed=new Map(short.visible.map(v=>[v.id,v.led]));
   const frame=renderTrackingPreview(board,hardware,snapshot);
   for (const led of frame.leds) if (led.occupants.length>1) {
@@ -92,6 +102,28 @@ for (const {at,path} of packets.sort((a,b)=>a.at-b.at)) {
       const daily=days[day]??={before:0,after:0,changed:0,added:0};
       if (before.led!==p.led) daily[before.led==null?'added':'changed']++;
       const check=v=>v.led==null?'unknown':quays.has(byLed.get(v.led).quayId)?'agree':'disagree';
+      if (recover) {
+        const old=prior.get(p.id);
+        if (old.led!==p.led) {
+          if (old.led==null || p.led==null || old.listed===false) throw Error('Coverage changed');
+          delta.changed++;
+          if (quays.size===1 && check(p)==='agree') delta.corrected++;
+          else if (quays.size===1 && check(old)==='agree') delta.regressed++;
+          else delta.unverified++;
+        }
+      }
+      if (audit && quays.size===1 && check(p)==='disagree') {
+        const target=board.nodes.find(n=>n.quayId===[...quays][0]);
+        const selected=byLed.get(p.led);
+        const prior=p.samples.slice(0,-1).map(q=>{
+          const n=board.nodes.reduce((a,b)=>distance(q,a)<distance(q,b)?a:b);
+          return [n.name,Math.round(distance(q,n)),Math.round((p.time-q.time)/1000)];
+        });
+        cases.push({utc:new Date(p.time).toISOString(),line:p.line,station:selected.name,
+          chosen:p.led,reported:target?.led,meters:Math.round(distance(p,selected)),
+          reportedMeters:target && Math.round(distance(p,target)),reason:p.reason,prior,
+          vmDelaySeconds:Math.round((Math.min(...rows.filter(r=>r.at>at && r.start<=p.time && p.time<=r.end).map(r=>r.at))-at)/1000)});
+      }
       variants.forEach((v,i)=>{
         const row=stats[strategies[i]];
         if (v.led!=null) row.chosen++;
@@ -116,11 +148,13 @@ for (const {at,path} of packets.sort((a,b)=>a.at-b.at)) {
     ...(compare?[p.original,p.trail?.map(id=>names.get(id)),p.direction]:[])])]);
 }
 if (compare) Object.assign(report,{pilot:stats,days});
+if (recover) report.v239Delta=delta;
+if (audit) report.cases=cases;
 console.log(JSON.stringify(report,null,2));
 if (output) {
   const nodes=board.nodes.map(n=>[n.led,n.name,n.lat,n.lon,n.quayId]);
   let template=readFileSync(new URL('./preview.html',import.meta.url),'utf8');
-  if (compare) template=template.replaceAll('V2.38','V2.39');
+  if (compare) template=template.replaceAll('V2.38',recover?'V2.39.1':'V2.39');
   else template=template.replace(/<optgroup[^>]*>.*?<\/optgroup>/,'');
   writeFileSync(output,template.replace('/*DATA*/null',()=>JSON.stringify({nodes,frames}).replaceAll('<','\\u003c')));
 }

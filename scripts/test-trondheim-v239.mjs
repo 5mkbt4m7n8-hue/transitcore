@@ -46,3 +46,22 @@ const ambiguous=combinedResolver(board,{1:{patterns:[...routes[1].patterns,
   {directionType:'other',quays:['q0','q1','q3']}]}});
 assert.equal(run([0,1,3],ambiguous)[2].led,3);
 console.log('V2.39 PASS: ordered stations, duplicate, expiry, reverse, detour, trip change, VM and conflicting patterns');
+
+// A passing observation 55 m from D does not block A -> C. A close
+// visit to D still breaks the chain. V2.39 remains available unchanged.
+function gap(resolve, offset, reported=false) {
+  const update=create(resolve);
+  update([point(0,0)],0);
+  const passing=point(4,40000);
+  passing.latitude+=offset;
+  if (reported) passing.stopReport={id:'bus',line:'1',trip:passing.trip,received:40000,
+    source:40000,arrival:39000,quay:'q4'};
+  update([passing],40000);
+  return update([point(3,80000)],80000).visible[0];
+}
+const recover=combinedResolver(board,routes,true);
+assert.equal(gap(combined,.0005).led,3);
+assert.equal(gap(recover,.0005).led,2);
+assert.equal(gap(recover,.0005).reason,'recovered');
+assert.equal(gap(recover,.0001).led,3);
+assert.equal(gap(recover,.00035,true).led,3);

@@ -2,7 +2,7 @@ import {distance} from '../frame/mapping-support.mjs';
 import {catalogIndex} from './catalog-index.mjs';
 
 // Use StopPlaces for the sequence. Quays are the output, never the prior votes.
-export function sequenceResolver(board, lines, depth=3) {
+export function sequenceResolver(board, lines, depth=3,skipWeak=false) {
   if (![2,3].includes(depth)) throw Error('Expected AB or ABC');
   const index=catalogIndex(board.nodes);
   const nodes=new Map(board.nodes.map(n=>[n.quayId,n]));
@@ -17,6 +17,10 @@ export function sequenceResolver(board, lines, depth=3) {
       const d=distance(n,point);
       if (d<best) { best=d; id=n.stationId; }
     }
+    // A nearby stop from another line may be alongside the road. Never
+    // discard a close fix or a source-reported stop as a detour barrier.
+    if (skipWeak && id && best>30 && !point.quay &&
+        !index.stations.get(id).some(n=>n.routes.includes('atb-bus-'+point.line+'-live'))) id=undefined;
     cache.set(point,id);
     return id;
   }
@@ -55,11 +59,15 @@ export function sequenceResolver(board, lines, depth=3) {
 
 // Prefer three ordered stations. Never count a second observation at the
 // same station as progress. A unique pair can supply a provisional direction.
-export function combinedResolver(board,lines) {
+export function combinedResolver(board,lines,allowRecovery=false) {
   const pair=sequenceResolver(board,lines,2);
   const triple=sequenceResolver(board,lines,3);
+  const recovery=allowRecovery && sequenceResolver(board,lines,2,true);
   return (history,pos)=>{
     const confirmed=triple(history,pos);
-    return confirmed===pos ? pair(history,pos) : confirmed;
+    const result=confirmed===pos ? pair(history,pos) : confirmed;
+    if (!recovery || result!==pos || pos.reason!=='proximity') return result;
+    const alternative=recovery(history,pos);
+    return alternative===pos ? pos : {...alternative,reason:'recovered'};
   };
 }

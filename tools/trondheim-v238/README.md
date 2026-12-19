@@ -41,3 +41,11 @@ Motoren bytter kun innen samme StopPlace, maksimalt 85 m fra GPS-punktet. En reg
 | Kombinert | 2901 | 11 | 1685 |
 
 På de samme 18 opptakene ble 35 tidligere avvik rettet uten tap av tidligere samsvar. Dag 1 gikk fra 20 til 5 avvik, dag 2 fra 26 til 6. Det ble endret 135 eksisterende valg og lagt til 186 nye, hvorav henholdsvis 35 og 126 kunne sammenlignes med VM. Testgrunnlaget ble brukt til utvikling og er ikke en uavhengig validering. Uten --abc brukes V2.38. Ingen endring i Worker eller ESP32.
+
+## V2.39.1 – kontroll av svake treff i historikken
+
+Kjør med `--abc --audit` for å se avvik i V2.39. Kjør deretter med `--recover --audit` for ny profil og direkte sammenligning mot V2.39. Hold rapport og avspilling lokale. Rapporten inkluderer tid, tidligere stoppkandidater med avstand i meter og alder i sekunder, valgte og rapporterte LED-er samt mottaksforsinkelse for senere VM-bevis. Filteret Gjenfunnet retning viser bruk av den nye regelen, også når LED-en allerede var riktig.
+
+Etter ordinær ABC og AB kan motoren forsøke AB på nytt ved et nærhetsvalg. Et tidligere treff over 30 m fra en holdeplass uten linjen og uten VM-støtte kan da hoppes over i retningshistorikken. Selve GPS-punktet beholdes. Et nærmere besøk eller en rapportert plattform blokkerer slik hopping.
+
+På 18 utviklingsøkter ble ni av elleve avvik rettet. Bakkegata manglet tidligere punkt. Ved Martin Linges veg var eneste tidligere treff Vestre Rosten 66 m unna. På 24 separate økter 3., 4., 7. og 8. desember 2026 ble 19 valg endret, ti til samsvar og ni uten entydig kontroll. Ingen tidligere samsvar ble brutt. Tre avvik gjenstod og 2815 VM-sammenlignbare punkter manglet plattform. Dette gjelder kun linje 1 og 11 ved 240 sekunder.

@@ -8,7 +8,7 @@
 <nav><button id="prev" aria-label="Forrige">‹</button><button id="play">Spill av</button><button id="next" aria-label="Neste">›</button>
 <select id="station" aria-label="Holdeplass"><option value="city">Byutsnitt</option><option value="">Hele området</option></select>
 <input id="line" size="5" placeholder="Linje" aria-label="Linjenummer">
-<select id="mode" aria-label="Filter"><option value="all">Alle busser</option><option value="off">Utenfor rutelisten</option><option value="shared">Delt LED</option><optgroup label="Retning"><option value="abc">A → B → C</option><option value="ab">A → B</option><option value="changed">Byttet plattform</option><option value="new">Ny plattform</option></optgroup><option value="vm">Avvik mot SIRI</option><option value="unclear">Uavklart</option></select>
+<select id="mode" aria-label="Filter"><option value="all">Alle busser</option><option value="off">Utenfor rutelisten</option><option value="shared">Delt LED</option><optgroup label="Retning"><option value="recovered">Gjenfunnet retning</option><option value="abc">A → B → C</option><option value="ab">A → B</option><option value="changed">Byttet plattform</option><option value="new">Ny plattform</option></optgroup><option value="vm">Avvik mot SIRI</option><option value="unclear">Uavklart</option></select>
 <button id="hit">Neste treff</button></nav>
 <input id="seek" type="range" min="0" value="0" aria-label="Opptak">
 <div id="stats"></div><canvas id="map"></canvas>
@@ -21,7 +21,7 @@ const $=id=>document.getElementById(id), loc=new Map(nodes.map(n=>[n[0],n]));
 const quays=new Map(nodes.map(n=>[n[4],n[0]]));
 const stations=new Map(nodes.map(n=>[n[1],n]));
 for(const name of [...stations.keys()].sort((a,b)=>a.localeCompare(b,'nb'))) $('station').add(new Option(name,name));
-const seek=$('seek'), labels={abc:'A → B → C',ab:'A → B',proximity:'Nærhet',motion:'Bevegelse',ambiguous:'Uavklart',vm:'SIRI-VM',outside:'Underveis',approach:'I nærheten',conflict:'GPS-konflikt'};
+const seek=$('seek'), labels={recovered:'Gjenfunnet retning',abc:'A → B → C',ab:'A → B',proximity:'Nærhet',motion:'Bevegelse',ambiguous:'Uavklart',vm:'SIRI-VM',outside:'Underveis',approach:'I nærheten',conflict:'GPS-konflikt'};
 seek.max=frames.length-1; $('station').value='';
 let focused=null,timer;
 const fmt=new Intl.DateTimeFormat('nb-NO',{timeZone:'Europe/Oslo',dateStyle:'short',timeStyle:'medium'});
@@ -32,7 +32,7 @@ function select(i){
  const center=station||all.find(p=>p[0]===focused);
  const near=p=>!center ? ($('station').value!=='city'||(Math.abs(p[2]-63.409)<.069 && Math.abs(p[3]-10.392)<.16)) : Math.hypot((p[2]-center[2])*111195,(p[3]-center[3])*49800)<240;
  const buses=all.filter(p=>near(p)&&(!$('line').value.trim()||p[1]===$('line').value.trim())&&
- (mode==='all'||(['ab','abc'].includes(mode)&&mode===p[4])||
+ (mode==='all'||(['ab','abc','recovered'].includes(mode)&&mode===p[4])||
  (mode==='changed'&&p[9]!=null&&p[9]!==p[5])||(mode==='new'&&p[9]==null&&['ab','abc'].includes(p[4]))||mode==='vm'&&p[8]||mode==='off'&&p[6]===false||mode==='shared'&&counts.get(p[5])>1||
  mode==='unclear'&&['ambiguous','conflict'].includes(p[4])));
  return {at,buses,center,counts,near};
