@@ -1,0 +1,675 @@
+{
+  "source": "2026-11-23.zip / shadow-20261123-144250-901321/analysis/comparison.json",
+  "line": "11",
+  "vehicle": "8874",
+  "trip": "ATB:ServiceJourney:11_251215112552325_87",
+  "day": "2026-11-23",
+  "cases": [
+    {
+      "ttl": 180,
+      "decisions": [
+        {
+          "file": "gps-00005.json",
+          "requestAt": 1795441500.627368,
+          "candidates": [],
+          "A": {
+            "accepted": true,
+            "locked": true,
+            "direction": "outbound",
+            "directionAtDecision": "outbound",
+            "sequenceConflict": false,
+            "fullRejection": false,
+            "label": null,
+            "classes": [
+              "lockFirst",
+              "lockQuayChanged"
+            ],
+            "evidence": {
+              "same": null,
+              "opposite": null
+            }
+          },
+          "B": {
+            "accepted": true,
+            "locked": true,
+            "direction": "outbound",
+            "directionAtDecision": "outbound",
+            "sequenceConflict": false,
+            "fullRejection": false,
+            "label": null,
+            "classes": [
+              "lockFirst",
+              "lockQuayChanged"
+            ],
+            "evidence": {
+              "same": null,
+              "opposite": null
+            }
+          }
+        },
+        {
+          "file": "gps-00017.json",
+          "requestAt": 1795441760.813225,
+          "candidates": [
+            {
+              "quay": "NSR:Quay:74540",
+              "directions": [
+                "inbound"
+              ]
+            }
+          ],
+          "A": {
+            "accepted": false,
+            "locked": false,
+            "direction": null,
+            "directionAtDecision": "outbound",
+            "sequenceConflict": false,
+            "fullRejection": true,
+            "label": "review-conflict",
+            "classes": [],
+            "evidence": {
+              "same": null,
+              "opposite": {
+                "direction": "inbound",
+                "availableAt": 1795441739.477903,
+                "quays": [
+                  "NSR:Quay:73336",
+                  "NSR:Quay:74152"
+                ],
+                "identityMatches": true
+              }
+            }
+          },
+          "B": {
+            "accepted": false,
+            "locked": false,
+            "direction": null,
+            "directionAtDecision": "outbound",
+            "sequenceConflict": false,
+            "fullRejection": true,
+            "label": "review-conflict",
+            "classes": [],
+            "evidence": {
+              "same": null,
+              "opposite": {
+                "direction": "inbound",
+                "availableAt": 1795441739.477903,
+                "quays": [
+                  "NSR:Quay:73336",
+                  "NSR:Quay:74152"
+                ],
+                "identityMatches": true
+              }
+            }
+          }
+        },
+        {
+          "file": "gps-00027.json",
+          "requestAt": 1795441977.446545,
+          "candidates": [],
+          "A": {
+            "accepted": false,
+            "locked": false,
+            "direction": null,
+            "directionAtDecision": null,
+            "sequenceConflict": true,
+            "fullRejection": false,
+            "label": null,
+            "classes": [],
+            "evidence": {
+              "same": null,
+              "opposite": null
+            }
+          },
+          "B": {
+            "accepted": false,
+            "locked": false,
+            "direction": null,
+            "directionAtDecision": null,
+            "sequenceConflict": true,
+            "fullRejection": false,
+            "label": null,
+            "classes": [],
+            "evidence": {
+              "same": null,
+              "opposite": null
+            }
+          }
+        },
+        {
+          "file": "gps-00031.json",
+          "requestAt": 1795442064.183007,
+          "candidates": [],
+          "A": {
+            "accepted": true,
+            "locked": false,
+            "direction": null,
+            "directionAtDecision": null,
+            "sequenceConflict": false,
+            "fullRejection": false,
+            "label": null,
+            "classes": [],
+            "evidence": {
+              "same": null,
+              "opposite": null
+            }
+          },
+          "B": {
+            "accepted": true,
+            "locked": true,
+            "direction": "inbound",
+            "directionAtDecision": "inbound",
+            "sequenceConflict": false,
+            "fullRejection": false,
+            "label": null,
+            "classes": [
+              "lockRepeated",
+              "lockQuayChanged"
+            ],
+            "evidence": {
+              "same": null,
+              "opposite": null
+            }
+          }
+        },
+        {
+          "file": "gps-00037.json",
+          "requestAt": 1795442194.181584,
+          "candidates": [
+            {
+              "quay": "NSR:Quay:75464",
+              "directions": [
+                "outbound"
+              ]
+            }
+          ],
+          "A": {
+            "accepted": false,
+            "locked": false,
+            "direction": null,
+            "directionAtDecision": null,
+            "sequenceConflict": true,
+            "fullRejection": false,
+            "label": null,
+            "classes": [],
+            "evidence": {
+              "same": null,
+              "opposite": null
+            }
+          },
+          "B": {
+            "accepted": false,
+            "locked": false,
+            "direction": null,
+            "directionAtDecision": "inbound",
+            "sequenceConflict": false,
+            "fullRejection": true,
+            "label": "rejection-supported",
+            "classes": [],
+            "evidence": {
+              "same": {
+                "direction": "inbound",
+                "availableAt": 1795442172.86613,
+                "quays": [
+                  "NSR:Quay:72279",
+                  "NSR:Quay:73336"
+                ],
+                "identityMatches": true
+              },
+              "opposite": null
+            }
+          }
+        },
+        {
+          "file": "gps-00043.json",
+          "requestAt": 1795442324.185255,
+          "candidates": [],
+          "A": {
+            "accepted": false,
+            "locked": false,
+            "direction": null,
+            "directionAtDecision": null,
+            "sequenceConflict": true,
+            "fullRejection": false,
+            "label": null,
+            "classes": [],
+            "evidence": {
+              "same": null,
+              "opposite": null
+            }
+          },
+          "B": {
+            "accepted": false,
+            "locked": false,
+            "direction": null,
+            "directionAtDecision": null,
+            "sequenceConflict": true,
+            "fullRejection": false,
+            "label": null,
+            "classes": [],
+            "evidence": {
+              "same": null,
+              "opposite": null
+            }
+          }
+        },
+        {
+          "file": "gps-00045.json",
+          "requestAt": 1795442367.499351,
+          "candidates": [],
+          "A": {
+            "accepted": true,
+            "locked": true,
+            "direction": "inbound",
+            "directionAtDecision": "inbound",
+            "sequenceConflict": false,
+            "fullRejection": false,
+            "label": null,
+            "classes": [
+              "lockFirst",
+              "lockQuayChanged"
+            ],
+            "evidence": {
+              "same": null,
+              "opposite": null
+            }
+          },
+          "B": {
+            "accepted": true,
+            "locked": true,
+            "direction": "inbound",
+            "directionAtDecision": "inbound",
+            "sequenceConflict": false,
+            "fullRejection": false,
+            "label": null,
+            "classes": [
+              "lockFirst",
+              "lockQuayChanged"
+            ],
+            "evidence": {
+              "same": null,
+              "opposite": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "ttl": 240,
+      "decisions": [
+        {
+          "file": "gps-00005.json",
+          "requestAt": 1795441500.627368,
+          "candidates": [],
+          "A": {
+            "accepted": true,
+            "locked": true,
+            "direction": "outbound",
+            "directionAtDecision": "outbound",
+            "sequenceConflict": false,
+            "fullRejection": false,
+            "label": null,
+            "classes": [
+              "lockFirst",
+              "lockQuayChanged"
+            ],
+            "evidence": {
+              "same": null,
+              "opposite": null
+            }
+          },
+          "B": {
+            "accepted": true,
+            "locked": true,
+            "direction": "outbound",
+            "directionAtDecision": "outbound",
+            "sequenceConflict": false,
+            "fullRejection": false,
+            "label": null,
+            "classes": [
+              "lockFirst",
+              "lockQuayChanged"
+            ],
+            "evidence": {
+              "same": null,
+              "opposite": null
+            }
+          }
+        },
+        {
+          "file": "gps-00017.json",
+          "requestAt": 1795441760.813225,
+          "candidates": [
+            {
+              "quay": "NSR:Quay:74540",
+              "directions": [
+                "inbound"
+              ]
+            }
+          ],
+          "A": {
+            "accepted": false,
+            "locked": false,
+            "direction": null,
+            "directionAtDecision": "outbound",
+            "sequenceConflict": false,
+            "fullRejection": true,
+            "label": "review-conflict",
+            "classes": [],
+            "evidence": {
+              "same": null,
+              "opposite": {
+                "direction": "inbound",
+                "availableAt": 1795441739.477903,
+                "quays": [
+                  "NSR:Quay:73336",
+                  "NSR:Quay:74152"
+                ],
+                "identityMatches": true
+              }
+            }
+          },
+          "B": {
+            "accepted": false,
+            "locked": false,
+            "direction": null,
+            "directionAtDecision": "outbound",
+            "sequenceConflict": false,
+            "fullRejection": true,
+            "label": "review-conflict",
+            "classes": [],
+            "evidence": {
+              "same": null,
+              "opposite": {
+                "direction": "inbound",
+                "availableAt": 1795441739.477903,
+                "quays": [
+                  "NSR:Quay:73336",
+                  "NSR:Quay:74152"
+                ],
+                "identityMatches": true
+              }
+            }
+          }
+        },
+        {
+          "file": "gps-00027.json",
+          "requestAt": 1795441977.446545,
+          "candidates": [],
+          "A": {
+            "accepted": true,
+            "locked": true,
+            "direction": "inbound",
+            "directionAtDecision": "inbound",
+            "sequenceConflict": false,
+            "fullRejection": false,
+            "label": null,
+            "classes": [
+              "lockFirst",
+              "lockQuayChanged"
+            ],
+            "evidence": {
+              "same": {
+                "direction": "inbound",
+                "availableAt": 1795441912.753813,
+                "quays": [
+                  "NSR:Quay:74152",
+                  "NSR:Quay:74529"
+                ],
+                "identityMatches": true
+              },
+              "opposite": null
+            }
+          },
+          "B": {
+            "accepted": true,
+            "locked": true,
+            "direction": "inbound",
+            "directionAtDecision": "inbound",
+            "sequenceConflict": false,
+            "fullRejection": false,
+            "label": null,
+            "classes": [
+              "lockFirst",
+              "lockQuayChanged"
+            ],
+            "evidence": {
+              "same": {
+                "direction": "inbound",
+                "availableAt": 1795441912.753813,
+                "quays": [
+                  "NSR:Quay:74152",
+                  "NSR:Quay:74529"
+                ],
+                "identityMatches": true
+              },
+              "opposite": null
+            }
+          }
+        },
+        {
+          "file": "gps-00031.json",
+          "requestAt": 1795442064.183007,
+          "candidates": [],
+          "A": {
+            "accepted": true,
+            "locked": true,
+            "direction": "inbound",
+            "directionAtDecision": "inbound",
+            "sequenceConflict": false,
+            "fullRejection": false,
+            "label": null,
+            "classes": [
+              "lockRepeated",
+              "lockQuayChanged"
+            ],
+            "evidence": {
+              "same": {
+                "direction": "inbound",
+                "availableAt": 1795441999.502303,
+                "quays": [
+                  "NSR:Quay:74152",
+                  "NSR:Quay:74501"
+                ],
+                "identityMatches": true
+              },
+              "opposite": null
+            }
+          },
+          "B": {
+            "accepted": true,
+            "locked": true,
+            "direction": "inbound",
+            "directionAtDecision": "inbound",
+            "sequenceConflict": false,
+            "fullRejection": false,
+            "label": null,
+            "classes": [
+              "lockRepeated",
+              "lockQuayChanged"
+            ],
+            "evidence": {
+              "same": {
+                "direction": "inbound",
+                "availableAt": 1795441999.502303,
+                "quays": [
+                  "NSR:Quay:74152",
+                  "NSR:Quay:74501"
+                ],
+                "identityMatches": true
+              },
+              "opposite": null
+            }
+          }
+        },
+        {
+          "file": "gps-00037.json",
+          "requestAt": 1795442194.181584,
+          "candidates": [
+            {
+              "quay": "NSR:Quay:75464",
+              "directions": [
+                "outbound"
+              ]
+            }
+          ],
+          "A": {
+            "accepted": false,
+            "locked": false,
+            "direction": null,
+            "directionAtDecision": "inbound",
+            "sequenceConflict": false,
+            "fullRejection": true,
+            "label": "rejection-supported",
+            "classes": [],
+            "evidence": {
+              "same": {
+                "direction": "inbound",
+                "availableAt": 1795442172.86613,
+                "quays": [
+                  "NSR:Quay:72279",
+                  "NSR:Quay:73336"
+                ],
+                "identityMatches": true
+              },
+              "opposite": null
+            }
+          },
+          "B": {
+            "accepted": false,
+            "locked": false,
+            "direction": null,
+            "directionAtDecision": "inbound",
+            "sequenceConflict": false,
+            "fullRejection": true,
+            "label": "rejection-supported",
+            "classes": [],
+            "evidence": {
+              "same": {
+                "direction": "inbound",
+                "availableAt": 1795442172.86613,
+                "quays": [
+                  "NSR:Quay:72279",
+                  "NSR:Quay:73336"
+                ],
+                "identityMatches": true
+              },
+              "opposite": null
+            }
+          }
+        },
+        {
+          "file": "gps-00043.json",
+          "requestAt": 1795442324.185255,
+          "candidates": [
+            {
+              "quay": "NSR:Quay:74393",
+              "directions": [
+                "outbound"
+              ]
+            }
+          ],
+          "A": {
+            "accepted": false,
+            "locked": false,
+            "direction": null,
+            "directionAtDecision": "inbound",
+            "sequenceConflict": false,
+            "fullRejection": true,
+            "label": "rejection-supported",
+            "classes": [],
+            "evidence": {
+              "same": {
+                "direction": "inbound",
+                "availableAt": 1795442216.155527,
+                "quays": [
+                  "NSR:Quay:74540",
+                  "NSR:Quay:75463"
+                ],
+                "identityMatches": true
+              },
+              "opposite": null
+            }
+          },
+          "B": {
+            "accepted": false,
+            "locked": false,
+            "direction": null,
+            "directionAtDecision": "inbound",
+            "sequenceConflict": false,
+            "fullRejection": true,
+            "label": "rejection-supported",
+            "classes": [],
+            "evidence": {
+              "same": {
+                "direction": "inbound",
+                "availableAt": 1795442216.155527,
+                "quays": [
+                  "NSR:Quay:74540",
+                  "NSR:Quay:75463"
+                ],
+                "identityMatches": true
+              },
+              "opposite": null
+            }
+          }
+        },
+        {
+          "file": "gps-00045.json",
+          "requestAt": 1795442367.499351,
+          "candidates": [],
+          "A": {
+            "accepted": true,
+            "locked": true,
+            "direction": "inbound",
+            "directionAtDecision": "inbound",
+            "sequenceConflict": false,
+            "fullRejection": false,
+            "label": null,
+            "classes": [
+              "lockRepeated",
+              "lockQuayChanged"
+            ],
+            "evidence": {
+              "same": {
+                "direction": "inbound",
+                "availableAt": 1795442216.155527,
+                "quays": [
+                  "NSR:Quay:74540",
+                  "NSR:Quay:75463"
+                ],
+                "identityMatches": true
+              },
+              "opposite": null
+            }
+          },
+          "B": {
+            "accepted": true,
+            "locked": true,
+            "direction": "inbound",
+            "directionAtDecision": "inbound",
+            "sequenceConflict": false,
+            "fullRejection": false,
+            "label": null,
+            "classes": [
+              "lockRepeated",
+              "lockQuayChanged"
+            ],
+            "evidence": {
+              "same": {
+                "direction": "inbound",
+                "availableAt": 1795442216.155527,
+                "quays": [
+                  "NSR:Quay:74540",
+                  "NSR:Quay:75463"
+                ],
+                "identityMatches": true
+              },
+              "opposite": null
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
