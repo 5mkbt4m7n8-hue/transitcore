@@ -7,6 +7,8 @@ on:
       - 'tools/trondheim-v238/**'
       - 'core/engines/trondheim-tracker.mjs'
       - 'scripts/test-trondheim-v238.mjs'
+      - 'scripts/test-trondheim-v239.mjs'
+      - 'core/engines/trondheim-sequence.mjs'
       - 'scripts/*siri_trip.py'
       - 'scripts/*8874*'
       - 'scripts/fixtures/gps-8874*'
@@ -36,3 +38,4 @@ jobs:
       - run: node scripts/test-trondheim-gps-v25.mjs
       - run: node --check tools/journey-replay/simulate-board.mjs
       - run: node scripts/test-trondheim-v238.mjs
+      - run: node scripts/test-trondheim-v239.mjs

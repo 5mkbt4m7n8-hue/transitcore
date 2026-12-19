@@ -2,13 +2,13 @@
 <html lang="nb"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>InTransit · Trondheim V2.38</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0c1620;color:#ebf5fb;font:15px system-ui}main{max-width:1080px;margin:auto;padding:18px}header,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between}small,footer{color:#a5bbc9}h1{font-size:24px;margin:4px 0 14px}button,select,input{font:inherit;color:inherit;background:#203343;border:1px solid #385162;border-radius:8px;padding:9px;max-width:100%}button{cursor:pointer}button:hover{background:#36576d}input[type=range]{width:100%;accent-color:#61e2bb;padding:0}canvas{width:100%;height:43vh;min-height:260px;display:block;background:#101e2b;border-radius:14px}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}td,th{padding:9px 5px;border-bottom:1px solid #203343}th{color:#a5bbc9;font-weight:500}tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#203343}#stats{margin:14px 0}footer{font-size:13px;margin:10px 0}b{color:#61e2bb}em{color:#ffc866;font-style:normal}select{max-width:55vw}#list{max-height:33vh;overflow:auto}@media(max-width:540px){main{padding:10px}td,th{font-size:12px}canvas{height:35vh}}
+*{box-sizing:border-box}body{margin:0;background:#0c1620;color:#ebf5fb;font:15px system-ui}main{max-width:1080px;margin:auto;padding:18px}header,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between}small,footer{color:#a5bbc9}h1{font-size:24px;margin:4px 0 14px}button,select,input{font:inherit;color:inherit;background:#203343;border:1px solid #385162;border-radius:8px;padding:9px;max-width:100%}button{cursor:pointer}button:hover{background:#36576d}input[type=range]{width:100%;accent-color:#61e2bb;padding:0}canvas{width:100%;height:43vh;min-height:260px;display:block;background:#101e2b;border-radius:14px}td{overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}td,th{padding:9px 5px;border-bottom:1px solid #203343}th{color:#a5bbc9;font-weight:500}tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#203343}#stats{margin:14px 0}footer{font-size:13px;margin:10px 0}b{color:#61e2bb}em{color:#ffc866;font-style:normal}select{max-width:55vw}#list{max-height:33vh;overflow:auto}@media(max-width:540px){main{padding:10px}td,th{font-size:12px}canvas{height:35vh}}
 </style>
 <main><header><div><small>INTRANSIT &nbsp; / &nbsp; TRONDHEIM &nbsp; · &nbsp; V2.38</small><h1>Busser og plattformer</h1></div><strong id="clock"></strong></header>
 <nav><button id="prev" aria-label="Forrige">‹</button><button id="play">Spill av</button><button id="next" aria-label="Neste">›</button>
 <select id="station" aria-label="Holdeplass"><option value="city">Byutsnitt</option><option value="">Hele området</option></select>
 <input id="line" size="5" placeholder="Linje" aria-label="Linjenummer">
-<select id="mode" aria-label="Filter"><option value="all">Alle busser</option><option value="off">Utenfor rutelisten</option><option value="shared">Delt LED</option><option value="vm">Avvik mot SIRI</option><option value="unclear">Uavklart</option></select>
+<select id="mode" aria-label="Filter"><option value="all">Alle busser</option><option value="off">Utenfor rutelisten</option><option value="shared">Delt LED</option><optgroup label="Retning"><option value="abc">A → B → C</option><option value="ab">A → B</option><option value="changed">Byttet plattform</option><option value="new">Ny plattform</option></optgroup><option value="vm">Avvik mot SIRI</option><option value="unclear">Uavklart</option></select>
 <button id="hit">Neste treff</button></nav>
 <input id="seek" type="range" min="0" value="0" aria-label="Opptak">
 <div id="stats"></div><canvas id="map"></canvas>
@@ -21,7 +21,7 @@ const $=id=>document.getElementById(id), loc=new Map(nodes.map(n=>[n[0],n]));
 const quays=new Map(nodes.map(n=>[n[4],n[0]]));
 const stations=new Map(nodes.map(n=>[n[1],n]));
 for(const name of [...stations.keys()].sort((a,b)=>a.localeCompare(b,'nb'))) $('station').add(new Option(name,name));
-const seek=$('seek'), labels={proximity:'Nærhet',motion:'Bevegelse',ambiguous:'Uavklart',vm:'SIRI-VM',outside:'Underveis',approach:'I nærheten',conflict:'GPS-konflikt'};
+const seek=$('seek'), labels={abc:'A → B → C',ab:'A → B',proximity:'Nærhet',motion:'Bevegelse',ambiguous:'Uavklart',vm:'SIRI-VM',outside:'Underveis',approach:'I nærheten',conflict:'GPS-konflikt'};
 seek.max=frames.length-1; $('station').value='';
 let focused=null,timer;
 const fmt=new Intl.DateTimeFormat('nb-NO',{timeZone:'Europe/Oslo',dateStyle:'short',timeStyle:'medium'});
@@ -32,7 +32,8 @@ function select(i){
  const center=station||all.find(p=>p[0]===focused);
  const near=p=>!center ? ($('station').value!=='city'||(Math.abs(p[2]-63.409)<.069 && Math.abs(p[3]-10.392)<.16)) : Math.hypot((p[2]-center[2])*111195,(p[3]-center[3])*49800)<240;
  const buses=all.filter(p=>near(p)&&(!$('line').value.trim()||p[1]===$('line').value.trim())&&
- (mode==='all'||mode==='vm'&&p[8]||mode==='off'&&p[6]===false||mode==='shared'&&counts.get(p[5])>1||
+ (mode==='all'||(['ab','abc'].includes(mode)&&mode===p[4])||
+ (mode==='changed'&&p[9]!=null&&p[9]!==p[5])||(mode==='new'&&p[9]==null&&['ab','abc'].includes(p[4]))||mode==='vm'&&p[8]||mode==='off'&&p[6]===false||mode==='shared'&&counts.get(p[5])>1||
  mode==='unclear'&&['ambiguous','conflict'].includes(p[4])));
  return {at,buses,center,counts,near};
 }
@@ -70,7 +71,7 @@ function draw(){
  for(const p of buses.sort((a,b)=>a[1].localeCompare(b[1],'nb',{numeric:true}))){
   const r=$('rows').insertRow(),n=loc.get(p[5]);r.dataset.id=p[0];
   const name=n?n[1]+' · '+n[0]+(counts.get(p[5])>1?' ×'+counts.get(p[5]):''):'–';
-  for(const text of [p[1],p[0],name,labels[p[4]]+(p[8]?' · SIRI '+(quays.get(p[8])??p[8]):'')+(p[6]===false?' · utenfor rutelisten':''),Math.floor((at-p[7])/1000)+' s'])r.insertCell().textContent=text;
+  for(const text of [p[1],p[0],name,labels[p[4]]+(p[10]?' · '+p[10].join(' → ')+' ('+p[11]+')':'')+(p[9]!=null&&p[9]!==p[5]?' · før '+p[9]:'')+(p[8]?' · SIRI '+(quays.get(p[8])??p[8]):'')+(p[6]===false?' · utenfor rutelisten':''),Math.floor((at-p[7])/1000)+' s'])r.insertCell().textContent=text;
   r.onclick=()=>{focused=focused===p[0]?null:p[0];$('station').value='';draw()};
  }
 }
