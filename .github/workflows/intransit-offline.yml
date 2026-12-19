@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'tools/live-shadow/**'
+      - 'tools/live240/**'
       - 'tools/journey-replay/**'
       - 'tools/trondheim-v238/**'
       - 'core/engines/trondheim-tracker.mjs'
@@ -39,3 +40,8 @@ jobs:
       - run: node --check tools/journey-replay/simulate-board.mjs
       - run: node scripts/test-trondheim-v238.mjs
       - run: node scripts/test-trondheim-v239.mjs
+      - run: node tools/live240/test.mjs
+      - run: python tools/live240/build.py
+      - run: python -m zipfile -e .build/InTransit-V240-Windows.zip .build/unpacked
+      - run: node .build/unpacked/tools/live240/test.mjs
+      - run: python -B -c "import sys; sys.path.insert(0,'.build/unpacked/tools/live240'); import source"

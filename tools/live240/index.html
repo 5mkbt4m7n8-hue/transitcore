@@ -1,0 +1,52 @@
+<!doctype html><html lang="nb"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InTransit · Trondheim 2.40</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a131d;color:#eff4fb;font:15px system-ui;font-variant-numeric:tabular-nums}main{max-width:1100px;margin:auto;padding:24px}header,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}h1{font-size:28px;margin:6px 0 18px}small,p,th{color:#a1b7cc;font-weight:400}small{letter-spacing:2px}b{color:#71e6c1}#health{color:#ffd08c}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}article,select,button{background:#132333;border:1px solid #294057;padding:14px;border-radius:10px;color:inherit;font:inherit}article{color:#b6cce0}strong{display:block;font-size:28px;color:#fff}nav{justify-content:start;margin:18px 0}button,select{padding:9px;cursor:pointer}button[aria-pressed=true]{background:#71e6c1;color:#102636}table{width:100%;border-collapse:collapse;text-align:left}td,th{border-bottom:1px solid #22384b;padding:9px 6px}tr.diff{color:#ffd08c}section{overflow:auto;max-height:47vh}th{position:sticky;top:0;background:#0a131d}p{font-size:13px}h2{font-size:17px}@media(max-width:650px){main{padding:12px}.grid{grid-template-columns:1fr 1fr}table{font-size:12px}td,th{padding:7px 3px}article{padding:9px}strong{font-size:22px}}
+</style>
+<main><header><div><small>INTRANSIT / V2.40</small><h1>Trondheim · Sanntidstest</h1></div><div id="health">Venter på data</div></header>
+<div class="grid"><article>Ferske busser<strong id="fresh">–</strong></article><article>Valgt plattform<strong id="placed">–</strong></article><article>Ulike LED-valg¹<strong id="changes">–</strong></article><article>Venter på SIRI¹<strong id="pending">–</strong></article></div>
+<p id="source"></p>
+<nav><button id="now" aria-pressed="true">Busser nå</button><button id="events" aria-pressed="false">Avvikslogg</button>
+<select id="filter"><option value="pilot">Linje 1 og 11</option><option>1</option><option>11</option><option value="all">Alle linjer</option></select>
+<select id="focus"><option value="all">Alle posisjoner</option><option value="diff">Ulike plattformer</option><option value="off">Utenfor rutelisten</option><option value="stop">Ved stopp</option></select></nav>
+<section><table><thead><tr><th>Tid</th><th>Linje</th><th>Buss</th><th>Stopp</th><th>Katalog</th><th>2.39</th><th>2.39.1</th><th>Grunnlag</th></tr></thead><tbody id="rows"></tbody></table></section>
+<p>Katalog viser beregnet GPS-nærhet. Tallene i de tre kolonnene er logiske LED-numre. En strek betyr at ingen plattform er valgt.</p>
+<h2>Etterkontroll mot SIRI-VM · linje 1 og 11</h2>
+<table><thead><tr><th>Motor</th><th>Samme plattform</th><th>Avvik</th><th>Uavklart</th></tr></thead><tbody id="scores"></tbody></table>
+<p>¹ Siden oppstart for linje 1 og 11. Kontroll krever senere melding med entydig plattform, datert tur og ankomst–avgang rundt GPS-tiden innen fire minutter. Manglende bevis gir ingen poeng. Dette er en lokal simulering av tavlen.</p></main>
+<script>
+const $=id=>document.getElementById(id),put=(id,v)=>$(id).textContent=v;
+let data,events=false;
+function row(id,values,diff=false){
+ const tr=$(id).insertRow();if(diff)tr.className='diff';
+ for(const v of values)tr.insertCell().textContent=v??'–';
+}
+const labels={outside:'Underveis',proximity:'Nærhet',approach:'Nær stopp',ambiguous:'Uavklart',ab:'A → B',abc:'A → B → C',recovered:'Gjenfunnet',vm:'SIRI',conflict:'GPS-konflikt',motion:'Bevegelse'};
+const time=t=>new Date(t).toLocaleTimeString('nb-NO',{timeZone:'Europe/Oslo'});
+function draw(){
+ if(!data)return;
+ const age=t=>t?Math.floor((data.now-t)/1000)+' s':'–';
+ put('health',(data.now-data.last>30000||data.gpsError?'GPS forsinket':'GPS aktiv')+' · '+age(data.last)+' / SIRI '+age(data.lastVM));
+ put('source','GPS '+data.gps+' · SIRI '+data.vm+' · Kildefeil '+data.errors+' · Endret fra 2.39 til 2.39.1 '+data.corrections);
+ put('fresh',data.rows.length);put('placed',data.rows.filter(p=>p.v2391!=null).length);
+ put('changes',data.changes);put('pending',data.pending);
+ $('rows').replaceChildren();$('scores').replaceChildren();
+ for(const [name,s] of Object.entries(data.scores))row('scores',[{catalog:'Katalog',v239:'2.39',v2391:'2.39.1'}[name],s.agree,s.disagree,s.unknown]);
+ for(const p of events?data.recent:data.rows){
+  const filter=$('filter').value, focus=$('focus').value;
+  if(p.line&&filter!=='all'&&!(filter==='pilot'?['1','11'].includes(p.line):filter===p.line))continue;
+  const diff=p.v239!==p.v2391||(p.catalog!=null&&p.v2391!=null&&p.catalog!==p.v2391);
+  if(!events&&(focus==='diff'&&!diff||focus==='off'&&p.listed!==false||focus==='stop'&&p.v2391==null))continue;
+  row('rows',[time(p.time??p.at),p.line,p.id,p.station,p.catalog,p.v239,p.v2391,p.type? p.type+' '+(p.quay||''):labels[p.reason]],diff);
+ }
+ if(!$('rows').children.length)row('rows',['Ingen treff']);
+}
+for(const id of ['events','now'])$(id).onclick=()=>{events=id==='events';$('events').setAttribute('aria-pressed',events);$('now').setAttribute('aria-pressed',!events);draw()};
+$('filter').onchange=$('focus').onchange=draw;
+async function update(){
+ try{data=await (await fetch('/state',{signal:AbortSignal.timeout(4000)})).json();draw()}
+ catch{data=null;put('health','Frakoblet');$('rows').replaceChildren();put('fresh','–');put('placed','–')}
+ setTimeout(update,2000)
+}
+update();
+</script></html>
