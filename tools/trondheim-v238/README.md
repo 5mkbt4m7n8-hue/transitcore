@@ -1,0 +1,24 @@
+# Trondheim V2.38 – individuell sporing og privat avspilling
+
+Kjør fra repoets rot med Node 24. Bruk en utpakket opptaksmappe med strukturen ÅÅÅÅ-MM-DD/opptak/økt/rounds.json og tilhørende GPS-filer fra Live Shadow. Åpne resultatet lokalt i Chrome eller Edge. HTML-filen inneholder kjøretøy-ID-er og koordinater. Hold den utenfor Git.
+
+```powershell
+node scripts/test-trondheim-v238.mjs
+node tools/trondheim-v238/replay.mjs C:\InTransit\data\days Trondheim-V238.html
+```
+
+Velg stopp, linje eller filter og trykk «Neste treff». Trykk på en buss for nærbilde. Ved SIRI-avvik viser den røde ringen den senere rapporterte plattformen hvis den finnes i katalogen. Tidslinjen følger mottatte GPS-pakker og hopper over hull.
+
+## Avgrensning
+
+Den nye motoren kjøres parallelt med eksisterende logikk i lokal avspilling. Den endrer ingen produksjonsfeed. Bruk én instans per AtB-kilde og kall update også ved tom pakke eller ved utløpskontroll. Tilstanden er i minnet og forsvinner ved omstart. Inntil 20 punkter per buss i 180 eller 240 sekunder. Maksimal visningsalder er 30 sekunder. Bytte av tur eller linje, tidskonflikt eller stort posisjonshopp bryter sporet. Motoren bruker bare observasjoner med ID, linje, tid og gyldige koordinater. Kilden må være avgrenset til AtB. Også ukjente linjenumre kan få en plattform.
+
+Samtlige katalogpunkter er kandidater uavhengig av ruten. Entydig nærhet innen 12 m eller tilnærmet stillstand innen 30 m kan gi et estimat. Ti meters bevegelse eller mindre over 5–90 sekunder er en grov indikator. En fersk VM-ankomst uten rapportert avgang for samme buss, linje og daterte tur kan angi plattform innen 45 m. Ved tette par krever retningsregelen både bevegelsesgeometri og tidligere entydig punkt. Tvil beholdes på kartet. Nærhet kan også fange opp passerende busser. En side av veien er ikke bevist.
+
+Hver buss spores før LED-gruppering. Alle på samme punkt følger med som occupants. Forhåndsvisningen bruker identitetsmapping og korteste gjenværende levetid. Den er ikke en ESP32-feed. Faktisk lys og veksling på tavlen må verifiseres separat.
+
+## Referanse 1.–2. desember 2026
+
+18 økter, 1 067 GPS-pakker, 245 881 ferske observasjoner etter deduplisering per buss og GPS-tid. 585 delte LED-punkter målt per pakke med 619 øvrige bussvisninger. 393 plattformvalg uten registrert rutetilhørighet på kjent linje. 1 502 valg på linjer uten profil telles separat. Dette beviser ingen omkjøring.
+
+Kontroll mot senere mottatt VM med én entydig Quay og GPS-tid i rapportert ankomst–avgangsintervall ga 15 296 like valg, 477 forskjellige og 24 158 uten valgt LED. Samme kildesystem kan ha bidratt ved valget. Ingen uavhengig fysisk fasit. Begge minnevinduer ga samme LED-valg. Posisjonsregelen bruker maksimalt 90 sekunder med bevegelseshistorikk. Flere tester med tettere opptak trengs før aktivering.

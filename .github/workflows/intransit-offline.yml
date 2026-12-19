@@ -4,6 +4,9 @@ on:
     paths:
       - 'tools/live-shadow/**'
       - 'tools/journey-replay/**'
+      - 'tools/trondheim-v238/**'
+      - 'core/engines/trondheim-tracker.mjs'
+      - 'scripts/test-trondheim-v238.mjs'
       - 'scripts/*siri_trip.py'
       - 'scripts/*8874*'
       - 'scripts/fixtures/gps-8874*'
@@ -32,3 +35,4 @@ jobs:
       - run: node scripts/test-gps-v222-8874-regression.mjs
       - run: node scripts/test-trondheim-gps-v25.mjs
       - run: node --check tools/journey-replay/simulate-board.mjs
+      - run: node scripts/test-trondheim-v238.mjs
