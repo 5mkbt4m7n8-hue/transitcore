@@ -55,7 +55,7 @@ function locate(index, history) {
   return result(null,'ambiguous');
 }
 
-export function createTrondheimTracker({board,profiles,resolveSequence,memoryMs=240000,visibleMs=30000}) {
+export function createTrondheimTracker({board,profiles,resolveSequence,audit=false,memoryMs=240000,visibleMs=30000}) {
   if (board.id!=='trondheim-city-lines-catalog' || ![180000,240000].includes(memoryMs) ||
       !Number.isFinite(visibleMs) || visibleMs<=0 || visibleMs>30000) throw Error('Invalid tracker config');
   const index=catalogIndex(board.nodes);
@@ -106,7 +106,7 @@ export function createTrondheimTracker({board,profiles,resolveSequence,memoryMs=
       if (resolveSequence) pos=resolveSequence(h,pos);
       const profile=lines.get(p.line)??{id:null,line:{publicCode:p.line,color:'#94a3b8'}};
       const listed=profile.id ? pos.node?.routes.includes(profile.id) : undefined;
-      visible.push({...p,reason:pos.reason,direction:pos.direction,trail:pos.trail,led:pos.node?.led,suggested:pos.suggested,listed,history:h.length});
+      visible.push({...p,...(audit?{samples:h.slice()}:{}),reason:pos.reason,direction:pos.direction,trail:pos.trail,led:pos.node?.led,suggested:pos.suggested,listed,history:h.length});
       if (!pos.node) continue;
       const id=pos.node.led;
       const item={id,profile,vehicleId:p.id,lat:p.lat,lon:p.lon,updated:p.time,destination:p.destination,
