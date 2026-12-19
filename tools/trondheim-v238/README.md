@@ -22,3 +22,22 @@ Hver buss spores før LED-gruppering. Alle på samme punkt følger med som occup
 18 økter, 1 067 GPS-pakker, 245 881 ferske observasjoner etter deduplisering per buss og GPS-tid. 585 delte LED-punkter målt per pakke med 619 øvrige bussvisninger. 393 plattformvalg uten registrert rutetilhørighet på kjent linje. 1 502 valg på linjer uten profil telles separat. Dette beviser ingen omkjøring.
 
 Kontroll mot senere mottatt VM med én entydig Quay og GPS-tid i rapportert ankomst–avgangsintervall ga 15 296 like valg, 477 forskjellige og 24 158 uten valgt LED. Samme kildesystem kan ha bidratt ved valget. Ingen uavhengig fysisk fasit. Begge minnevinduer ga samme LED-valg. Posisjonsregelen bruker maksimalt 90 sekunder med bevegelseshistorikk. Flere tester med tettere opptak trengs før aktivering.
+
+## V2.39 – retning på linje 1 og 11
+
+```powershell
+node tools/trondheim-v238/replay.mjs C:\InTransit\data\days Trondheim-V239.html --abc
+```
+
+Med --abc sammenlignes V2.38, to stopp, tre stopp og kombinert regel på samme pakker. Avspillingen viser kombinasjonen. A, B og C er forskjellige holdeplasser observert i tidsrekkefølge, uavhengig av navnene på de historiske GPS-motorene. Tidligere GPS-punkter innen 85 m gir kandidater, uten krav om opphold. Inntil seks stoppindekser mellom punkter tillater glisne opptak. En datert tur og entydig kombinasjon av retning og plattform i rutemønstrene kreves. Tre stopp prøves først, deretter et entydig par. En enkelt tur kan derfor gå tilbake til foreløpig retning. Retning er et estimat per observasjon.
+
+Motoren bytter kun innen samme StopPlace, maksimalt 85 m fra GPS-punktet. En registrert VM-plattform og punkter utenfor linjens ruteliste beholdes. Filtrene «Byttet plattform» og «Ny plattform» sammenligner med V2.38. «Avvik mot SIRI» bruker etterfølgende VM-data til kontroll. Disse inngår aldri i retningsvalget.
+
+| Regel, TTL 240 s | Samme Quay | Annen Quay | Uavklart |
+|---|---:|---:|---:|
+| V2.38 | 2740 | 46 | 1811 |
+| A → B | 2901 | 11 | 1685 |
+| A → B → C | 2860 | 19 | 1718 |
+| Kombinert | 2901 | 11 | 1685 |
+
+På de samme 18 opptakene ble 35 tidligere avvik rettet uten tap av tidligere samsvar. Dag 1 gikk fra 20 til 5 avvik, dag 2 fra 26 til 6. Det ble endret 135 eksisterende valg og lagt til 186 nye, hvorav henholdsvis 35 og 126 kunne sammenlignes med VM. Testgrunnlaget ble brukt til utvikling og er ikke en uavhengig validering. Uten --abc brukes V2.38. Ingen endring i Worker eller ESP32.
