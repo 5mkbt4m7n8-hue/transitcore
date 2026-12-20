@@ -65,7 +65,7 @@ export function selectMetroEstimatedCalls(board,profiles,payload,now,{stationWin
     d.invalidCalls+=malformed;if(!malformed)d.quaysAccepted++;
   });
   if(d.quaysAccepted!==targets.length)invalid('METRO_INCOMPLETE_SOURCE');
-  const reject=reason=>{d.rejected[reason]++;};
+  const trace = typeof d.onDecision === "function" ? new Map() : null;
   const byId=new Map(profiles.map(p=>[String(p.line.id),p]));
   const byCode=new Map(profiles.map(p=>[String(p.line.publicCode),p]));
   const physical=new Map(board.hardware.assignments.map(a=>[a.logicalLed,a.physicalLed]));
@@ -73,7 +73,13 @@ export function selectMetroEstimatedCalls(board,profiles,payload,now,{stationWin
   targets.forEach(({nodes},index)=>{
     const calls=payload.data['q'+index]?.estimatedCalls;
     if(calls!=null&&!Array.isArray(calls))throw Error('Invalid estimated-call list');
+    let offset = -1;
     for(const call of calls||[]){
+      offset++;
+      const reject = reason => {
+        d.rejected[reason]++;
+        if(trace) d.onDecision({index,offset,reason});
+      };
       const actualArrival=epoch(call?.actualArrivalTime);
       const actualDeparture=epoch(call?.actualDepartureTime);
       const hasActual=Number.isFinite(actualArrival)||Number.isFinite(actualDeparture);
@@ -127,10 +133,15 @@ export function selectMetroEstimatedCalls(board,profiles,payload,now,{stationWin
       const candidate={id:ledId,profile,vehicleId:datedId,destination,state,deltaSeconds,
         positionType,delaySeconds:Number.isFinite(aimed)?Math.round((eventTime-aimed)/1000):null};
       const key=profile.id+'|'+datedId;
+      if(trace) trace.set(candidate,{index,offset,key,node:matches[0].node.id});
       d.acceptedCalls++;
       journeyMap.set(key,preferred(journeyMap.get(key),candidate));
     }
   });
+  if(trace) for(const [candidate,{key,...ref}] of trace){
+    d.onDecision({...ref,led:candidate.id,state:candidate.state,evidence:candidate.positionType,
+      reason:journeyMap.get(key)===candidate?'selected':'merged'});
+  }
   const ledMap=new Map();
   for(const candidate of journeyMap.values()){
     if(!ledMap.has(candidate.id))ledMap.set(candidate.id,[]);
