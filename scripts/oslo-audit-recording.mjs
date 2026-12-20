@@ -5,9 +5,12 @@ import assert from 'node:assert/strict';
 import {selectMetroEstimatedCalls} from '../core/engines/metro-arrival-estimates.mjs';
 import {buildPixelFrame} from '../core/frame/build-frame.mjs';
 
+import {journeyAudit} from './oslo-journey-audit.mjs';
 const dir=process.argv[2];
 const read=file=>JSON.parse(fs.readFileSync(dir+'/'+file+'.json'));
-const {board,hardware,profiles,signalPolicy}=read('manifest');
+const manifest=read('manifest');
+const {board,hardware,profiles,signalPolicy}=manifest;
+const audit=journeyAudit(manifest);
 const stats=read('summary');
 board.hardware=hardware;
 let source,frames=0,replayed=0,requests=0;
@@ -19,6 +22,7 @@ for await(const line of createInterface({input})){
   assert.equal(row.seq,frames++);
   if(row.source){source=row.source;requests++;}
   assert.equal(source.id,row.sourceId);
+  audit.tick(row,source);
   if(row.error){assert.equal(row.frame,null);continue;}
   const decisions=[];
   const estimatedCalls=selectMetroEstimatedCalls(board,profiles,source.payload,row.now,{
@@ -51,3 +55,6 @@ assert.equal(replayed,stats.valid);
 assert.equal(replayed+stats.failures,frames);
 fs.writeFileSync(dir+'/audit.json',JSON.stringify({frames,replayed,requests,selectedJourneys:journeys.size,lines},null,2));
 console.log('Verified replay',replayed,'of',frames);
+
+fs.writeFileSync(dir+'/quality.json',JSON.stringify(audit.result(),null,2));
+fs.writeFileSync(dir+'/journeys.ndjson',audit.events.map(e=>JSON.stringify(e)).join('\n')+'\n',{mode:0o600});

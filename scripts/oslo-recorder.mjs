@@ -22,7 +22,7 @@ export async function record({dir,samples,request=globalThis.fetch,wait=sleep}){
   assert.deepEqual([profiles.length,quays.length,board.nodes.length,new Set(board.nodes.map(n=>n.stationId)).size],[5,205,201,101]);
   fs.mkdirSync(dir,{mode:0o700});
   const save=(name,data)=>fs.writeFileSync(dir+'/'+name,JSON.stringify(data),{flag:'wx',mode:0o600});
-  save('manifest.json',{version:'2.1',commit:process.env.GITHUB_SHA||'local',intervalMs:10000,
+  save('manifest.json',{version:'2.2',commit:process.env.GITHUB_SHA||'local',intervalMs:10000,
     simulated:true,quays,board,hardware,profiles,signalPolicy:SIGNAL_POLICY});
   board.hardware=hardware;
   const stats={planned:samples,frames:0,valid:0,requests:0,failures:0,outcomes:{},rejected:{},started:Date.now()};
