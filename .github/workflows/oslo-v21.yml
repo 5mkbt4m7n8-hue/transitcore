@@ -1,0 +1,45 @@
+name: Oslo V2.1 recorder pilot
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'scripts/oslo-recorder.mjs'
+      - 'scripts/oslo-audit-recording.mjs'
+      - 'scripts/test-oslo-recorder.mjs'
+      - '.github/workflows/oslo-v21.yml'
+permissions:
+  contents: read
+concurrency:
+  group: oslo-recorder-pilot
+  cancel-in-progress: true
+jobs:
+  pilot:
+    if: github.head_ref == 'agent/oslo-v2-1-recorder' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node scripts/test-oslo-network-map.mjs
+          node scripts/test-oslo-actual-revisions.mjs
+          node scripts/test-oslo-staging.mjs
+          node scripts/test-oslo-recorder.mjs
+      - name: Collect 180 simulated frames with public Entur data
+        run: node scripts/oslo-recorder.mjs "$RUNNER_TEMP/oslo" 180
+      - name: Replay each valid frame offline
+        if: always()
+        run: node scripts/oslo-audit-recording.mjs "$RUNNER_TEMP/oslo" >/dev/null 2>&1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oslo-v21-aggregate
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/oslo/summary.json
+            ${{ runner.temp }}/oslo/audit.json
+          if-no-files-found: error
