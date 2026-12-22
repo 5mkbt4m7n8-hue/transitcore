@@ -36,7 +36,7 @@ function preferred(a,b){
   return Math.abs(b.deltaSeconds)<Math.abs(a.deltaSeconds)?b:a;
 }
 /** Resolve every quay to its direction nodes; never invent evidence of actual departure. */
-export function selectMetroEstimatedCalls(board,profiles,payload,now,{stationWindowSeconds=45,approachWindowSeconds=120,diagnostics={}}={}){
+export function selectMetroEstimatedCalls(board,profiles,payload,now,{stationWindowSeconds=45,approachWindowSeconds=120,diagnostics={},resolveDirection}={}){
   const targets=metroQuayTargets(board);
   const d=Object.assign(diagnostics,{outcome:'INVALID_SOURCE',quaysRequested:targets.length,quaysReturned:0,quaysAccepted:0,
     missingQuays:0,nullQuays:0,invalidQuays:0,invalidCallLists:0,invalidCalls:0,graphqlErrors:0,callsReceived:0,
@@ -70,6 +70,7 @@ export function selectMetroEstimatedCalls(board,profiles,payload,now,{stationWin
   const byCode=new Map(profiles.map(p=>[String(p.line.publicCode),p]));
   const physical=new Map(board.hardware.assignments.map(a=>[a.logicalLed,a.physicalLed]));
   const journeyMap=new Map();
+  const recovered=new Map();
   targets.forEach(({nodes},index)=>{
     const calls=payload.data['q'+index]?.estimatedCalls;
     if(calls!=null&&!Array.isArray(calls))throw Error('Invalid estimated-call list');
@@ -92,9 +93,14 @@ export function selectMetroEstimatedCalls(board,profiles,payload,now,{stationWin
       const journeyId=call.serviceJourney?.id;
       if(!profile||typeof journeyId!=='string'||!journeyId){reject('identity');continue;}
       const destination=call.destinationDisplay?.frontText||'';
-      const matches=nodes.filter(n=>n.routes.includes(profile.id))
+      let matches=nodes.filter(n=>n.routes.includes(profile.id))
         .map(node=>({node,score:directionScore(node,profile,destination)}))
         .filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
+      let inferred=false;
+      if(resolveDirection && profile.id==="rut-metro-5-live" && (!matches.length || matches[1]?.score===matches[0].score)){
+        const node=resolveDirection(call,nodes);
+        if(node && nodes.includes(node) && node.routes.includes(profile.id)) {matches=[{node,score:1}];inferred=true;}
+      }
       if(!matches.length){reject('directionUnknown');continue;}
       if(matches[1]&&matches[0].score===matches[1].score){reject('directionAmbiguous');continue;}
       const ledId=physical.get(matches[0].node.led);
@@ -135,9 +141,11 @@ export function selectMetroEstimatedCalls(board,profiles,payload,now,{stationWin
       const key=profile.id+'|'+datedId;
       if(trace) trace.set(candidate,{index,offset,key,node:matches[0].node.id});
       d.acceptedCalls++;
-      journeyMap.set(key,preferred(journeyMap.get(key),candidate));
+      const pool=inferred?recovered:journeyMap;
+      pool.set(key,preferred(pool.get(key),candidate));
     }
   });
+  for(const [key,value] of recovered)if(!journeyMap.has(key))journeyMap.set(key,value);
   if(trace) for(const [candidate,{key,...ref}] of trace){
     d.onDecision({...ref,led:candidate.id,state:candidate.state,evidence:candidate.positionType,
       reason:journeyMap.get(key)===candidate?'selected':'merged'});
